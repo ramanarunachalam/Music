@@ -22,6 +22,12 @@
 <title>Carnatic Youtube Collection</title>
 </head>
 <body>
+    <button id="BACK_TO_TOP" type="button" class="btn btn-secondary rounded-circle shadow-lg"
+            onclick="window.scrollTo({ top: 0, behavior: 'smooth' }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;"
+            style="position: fixed; bottom: 24px; right: 24px; z-index: 2000; width: 48px; height: 48px;"
+            title="Go to Top">
+      <i class="bi bi-arrow-up fs-5"></i>
+    </button>
     <header id="MENU_DATA" class="navbar navbar-expand sticky-top bg-body-tertiary nav-fill"></header>
     <div class="container-fluid">
       <div class="d-flex flex-row">
@@ -182,13 +188,13 @@
     </script>
 
     <script type="text/html" id="page-info-template">
-      <div class="col-7">
+      <div class="col-7 d-flex flex-column align-items-center">
         {{#poster}}
         <center>
-          <img src="{{P}}" class="img-thumbnail POSTER" loading="lazy" />
+          <img src="{{P}}" class="img-thumbnail POSTER mb-2" loading="lazy" />
         </center>
         {{/poster}}
-        <table border="0" cellpadding="4" class="table table-bordered table-hover table-condensed" >
+        <table border="0" cellpadding="4" class="table table-bordered table-hover table-condensed w-auto" >
           <tbody>
            {{#info}}
             <tr><td><em>{{N}}</em></td><td>{{{V}}}</td></tr>
@@ -377,7 +383,7 @@
         </div>
         <div class="col-auto">
           <div class="dropdown">
-            <a class="dropdown-toggle ICON_STYLE" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">Playlist Filter</a>
+            <a class="dropdown-toggle ICON_STYLE" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">{{filterLabel}}</a>
             <ul class="dropdown-menu dropdown-menu-end">
               {{#jukebox}}
               <li><a class="dropdown-item TEXT_COLOR" href="javascript:create_jukebox('{{N}}');">{{N}}</a></li>
@@ -459,7 +465,6 @@
         plain_set_attr('FRAME_PLAYER', 'data-src', DEFAULT_YOUTUBE_URL);
         collection_init('carnatic', 'Endaro Mahanubhavulu');
     </script>
-
 </body>
 </html>
 

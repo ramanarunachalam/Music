@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="Hindustani Youtube Collection is a collection of 1,99,000+ youtube videos, comprising 860+ Ragas, 540+ artists, and 30+ types. The youtube videos are mined, and categorized based on Raga, Artist, Composer, Song, and Type. The site is viewable, searchable, and supports a keyboard for typing in English, Hindi, Marathi, Kannada, Bengali, Gujarati, Punjabi, Tamil, Telugu, Malayalam, Assamese, and Odia."/>
+<meta name="description" content="Hindustani Youtube Collection is a collection of 1,96,000+ youtube videos, comprising 880+ Ragas, 540+ artists, and 30+ types. The youtube videos are mined, and categorized based on Raga, Artist, Composer, Song, and Type. The site is viewable, searchable, and supports a keyboard for typing in English, Hindi, Marathi, Kannada, Bengali, Gujarati, Punjabi, Tamil, Telugu, Malayalam, Assamese, and Odia."/>
 <meta name="keywords" content="Hindustani Classical Music, North Indian Classical Music, English, Hindi, Marathi, Kannada, Bengali, Gujarati, Punjabi, Tamil, Telugu, Malayalam, Assamese, Odia"/>
 <meta name="author" content="Raman Arunachalam"/>
 <!-- Google tag (gtag.js) -->
@@ -22,6 +22,12 @@
 <title>Hindustani Youtube Collection</title>
 </head>
 <body>
+    <button id="BACK_TO_TOP" type="button" class="btn btn-secondary rounded-circle shadow-lg"
+            onclick="window.scrollTo({ top: 0, behavior: 'smooth' }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;"
+            style="position: fixed; bottom: 24px; right: 24px; z-index: 2000; width: 48px; height: 48px;"
+            title="Go to Top">
+      <i class="bi bi-arrow-up fs-5"></i>
+    </button>
     <header id="MENU_DATA" class="navbar navbar-expand sticky-top bg-body-tertiary nav-fill"></header>
     <div class="container-fluid">
       <div class="d-flex flex-row">
@@ -87,7 +93,7 @@
             <form class="d-flex" allow="microphone;" method="GET" action="javascript:load_search_data();" role="search">
               <div class="input-group">
                 <button id="SEARCH_INFO" class="btn" type="submit"><i class="bi bi-search NAV_STYLE" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true" title="{{STP}}"></i></button>
-                <input id="SEARCH_WORD" class="form-control me-2" results=5 autosave=5 autofocus autocomplete="off" name="word" type="text" placeholder="{{S}}" aria-label="Search">
+                <input id="SEARCH_WORD" class="form-control me-2" autofocus autocomplete="off" name="word" type="text" placeholder="{{S}}" aria-label="Search">
                 <button class="btn" onclick="speech_start(event)"><i id="MIC_IMAGE" class="bi bi-mic-mute NAV_STYLE" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true" title="<em>{{MTP}}</em>"></i></button>
                 <button class="btn" onclick="load_keyboard(event)"><i class="bi bi-keyboard NAV_STYLE" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true" title="<em>{{KTP}}</em>"></i></button>
               </div>
@@ -179,13 +185,13 @@
     </script>
 
     <script type="text/html" id="page-info-template">
-      <div class="col-7">
+      <div class="col-7 d-flex flex-column align-items-center">
         {{#poster}}
         <center>
-          <img src="{{P}}" class="img-thumbnail POSTER" loading="lazy" />
+          <img src="{{P}}" class="img-thumbnail POSTER mb-2" loading="lazy" />
         </center>
         {{/poster}}
-        <table border="0" cellpadding="4" class="table table-bordered table-hover table-condensed" >
+        <table border="0" cellpadding="4" class="table table-bordered table-hover table-condensed w-auto" >
           <tbody>
            {{#info}}
             <tr><td><em>{{N}}</em></td><td>{{{V}}}</td></tr>
@@ -374,7 +380,7 @@
         </div>
         <div class="col-auto">
           <div class="dropdown">
-            <a class="dropdown-toggle ICON_STYLE" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">Playlist Filter</a>
+            <a class="dropdown-toggle ICON_STYLE" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">{{filterLabel}}</a>
             <ul class="dropdown-menu dropdown-menu-end">
               {{#jukebox}}
               <li><a class="dropdown-item TEXT_COLOR" href="javascript:create_jukebox('{{N}}');">{{N}}</a></li>
@@ -456,7 +462,6 @@
         plain_set_attr('FRAME_PLAYER', 'data-src', DEFAULT_YOUTUBE_URL);
         collection_init('hindustani', 'Rasiya Mhara Amalara');
     </script>
-
 </body>
 </html>
 

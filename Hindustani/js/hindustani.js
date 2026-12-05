@@ -79,7 +79,7 @@ async function fetch_url(url) {
 }
 
 function get_bs_modal(id) {
-    return new bootstrap.Modal(document.getElementById(id));
+    return bootstrap.Modal.getOrCreateInstance(document.getElementById(id));
 }
 
 function plain_get_html_text(id) {
@@ -150,7 +150,8 @@ function onYouTubeIframeAPIReady() {
     window.yt_player = new YT.Player('FRAME_PLAYER', {
         events: {
           'onReady': onPlayerReady,
-          'onStateChange': onPlayerStateChange
+          'onStateChange': onPlayerStateChange,
+          'onError': onPlayerError
         }
     });
 }
@@ -169,6 +170,12 @@ function onPlayerStateChange(event) {
     if (player_status === 0) play_next();
     // console.log(`Player Status ${player_status} last: ${last_player_status}`);
     last_player_status = player_status;
+}
+
+function onPlayerError(event) {
+    // Error codes: 2 (invalid ID), 5 (HTML5 error), 100 (not found/private), 101 & 150 (embed disabled by owner)
+    console.log('YouTube Player Error:', event.data, '- skipping to next song');
+    play_next();
 }
 
 function youtube_player_init() {
@@ -447,83 +454,106 @@ function get_random_item(i_list) {
 }
 
 async function create_jukebox_modal(value) {
-    const lang = window.RENDER_LANGUAGE;
+    const lang = window.RENDER_LANGUAGE.toLowerCase();
     const option = value.toLowerCase();
-    const check_id = window.NAV_CATEGORY === window.CONTENT_CATGEGORY;
-    get_bs_modal('DIALOG_BOX').hide();
-    const JUKEBOX_TOTAL = 100;
     const JUKEBOX_LENGTH = 10;
-    let category = 'song';
-    let loops = JUKEBOX_TOTAL;
-    if (FF[option] !== undefined) {
-        category = option;
-        loops = 1;
-    }
-    let url = `${category}.json`;
-    let url_data = await fetch_url(url);
-    if (url_data === null) return;
-    const id_list = new Set();
-    const letter_dict = url_data['letters'][lang.toLowerCase()];
-    const letter_list = Object.keys(letter_dict);
-    // console.log(`Jukebox Loops: ${url} ${category} ${loops}`);
-    const play_list = [];
-    for (let i = 0; i < loops; i++) {
-        let t_id = 0;
-        let t_name = '';
-        if (loops <= 1) {
-            t_name = window.CONTENT_NAME;
-        } else {
-            const letter = get_random_item(letter_list);
-            const letter_id_list = letter_dict[letter].split(',');
-            const t_id = +get_random_item(letter_id_list);
-            t_name = window.ID_DATA[category][t_id][0];
-            // console.log(`Jukebox: ${url} ${category} ${letter} ${t_id} ${t_name}`);
+
+    sessionStorage['playlist_filter'] = value;
+    render_modal_dialog('Building Jukebox...', 'page-info-spinner', { info: { T: 'Fetching songs...' } });
+
+    const isCategoryFilter = FF[option] !== undefined;
+    let category = (isCategoryFilter && option !== 'song') ? option : 'song';
+    let targetNames = [];
+
+    if (category !== 'song' && window.CONTENT_CATGEGORY === category && window.CONTENT_NAME) {
+        // Use the currently open Raga, Artist, Composer, or Type page
+        targetNames = [window.CONTENT_NAME];
+    } else if (option === 'popularity') {
+        // Pull from top 30 artists ranked by P in search_index.json (M. S. Subbulakshmi, Balamuralikrishna, MLV, etc.)
+        category = 'artist';
+        const searchData = await fetch_url('search_index.json');
+        const artistEntries = searchData?.['Search']?.['artist'] || [];
+
+        const topArtists = [...artistEntries]
+            .sort((a, b) => Number(b.P) - Number(a.P))
+            .slice(0, 30)
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 15);
+
+        for (const item of topArtists) {
+            const entry = Reflect.get(window.ID_DATA['artist'], Number(item.H));
+            const name = Array.isArray(entry) ? entry.at(0) : entry;
+            if (name && !targetNames.includes(name)) targetNames.push(name);
         }
-        url = `${category}/${t_name}.json`;
-        url_data = await fetch_url(url);
-        if (url_data === null) continue;
-        const video_list = url_data[C_PLURAL];
-        const folder_list = url_data['folders'];
-        let count = 0;
-        const count_max = Math.min(JUKEBOX_LENGTH, folder_list.length);
-        // console.log(`Jukebox loop: ${url} ${category} ${folder_list.length} ${count_max}`);
-        while (count < folder_list.length) {
-            const folder = get_random_item(folder_list);
-            const [ s_category, s_id, video_ids ] = folder;
-            const video_id_list = video_ids.split(',');
-            const video_index = +get_random_item(video_id_list);
-            const video = video_list[video_index];
-            count++;
-            // console.log(`Jukebox views: ${video_index} ${video_list.length}`);
-            if (option === 'views' && video['V'] < 100) continue;
-            const song_id = video['S'];
-            const artist_id = video['A'];
-            // console.log(`Jukebox artist: ${song_id} ${count} ${artist_id}`);
-            if (category !== 'artist' && (artist_id <= 0 || artist_id >= 50)) continue;
-            const raga_id = video['R'];
-            // console.log(`Jukebox raga: ${song_id} ${count} ${artist_id} ${raga_id}`);
-            if (category !== 'raga' && (raga_id <= 0 || raga_id > 250)) continue;
-            const composer_id = video['C'];
-            // if (category !== 'composer' && (composer_id <= 0 || composer_id > 100)) continue;
-            const video_id = video['I'].split('&')[0];
-            if (id_list.has(video_id)) continue;
-            id_list.add(video_id);
-            // console.log(`Jukebox video: ${song_id} ${artist_id} ${raga_id} ${composer_id} ${video_id}`);
-            const args = `${video_id}:${song_id}:${raga_id}`;
-            play_list.push(args);
-            if (play_list.length >= JUKEBOX_LENGTH) break;
-            // console.log('Counting ...', t_id, t_name, play_list.length);
-            if (loops > 1) break;
+    } else {
+        // For 'song', 'views', or unselected category filters, sample 25 random items
+        const indexData = await fetch_url(`${category}.json`);
+        if (!indexData) return;
+        const letterDict = indexData['letters'][lang];
+        const letters = Object.keys(letterDict);
+
+        for (let i = 0; i < 30 && targetNames.length < 25; i++) {
+            const letter = get_random_item(letters);
+            const ids = letterDict[letter].split(',');
+            const randomId = Number(get_random_item(ids));
+            const entry = Reflect.get(window.ID_DATA[category], randomId);
+            const name = Array.isArray(entry) ? entry.at(0) : entry;
+            if (name && !targetNames.includes(name)) targetNames.push(name);
         }
-        // console.log('Looping ...', loops, count, play_list.length);
-        if (play_list.length >= JUKEBOX_LENGTH) break;
-        if (loops <= 1) break;
     }
-    // console.log('Playing ...', play_list.length);
-    for (const obj of play_list) {
-        add_video(obj, true);
+
+    const responses = await Promise.all(targetNames.map(name => fetch_url(`${category}/${name}.json`)));
+    const seenVideoIds = new Set();
+    const seenSongs = new Set();
+    const seenRagas = new Set();
+    const seenArtists = new Set();
+    const playList = [];
+
+    for (let pass = 1; pass <= 2; pass++) {
+        for (const data of responses) {
+            if (!data || !data[C_PLURAL]) continue;
+
+            // Sort by highest views for 'views' and 'popularity'; shuffle for all other filters
+            const candidates = [...data[C_PLURAL]].sort((a, b) => {
+                if (option === 'views' || option === 'popularity') {
+                    return Number(b['V']) - Number(a['V']);
+                }
+                return Math.random() - 0.5;
+            });
+
+            for (const video of candidates) {
+                if (video['V'] === '0') continue;
+                if (video['S'] <= 0 || video['R'] <= 0 || video['A'] <= 0) continue;
+
+                const fullId = video['I'];
+                if (seenVideoIds.has(fullId)) continue;
+
+                // Ensure diversified songs, ragas, and artists across the playlist
+                if (seenSongs.has(video['S'])) continue;
+                if (pass === 1) {
+                    if (category !== 'raga' && seenRagas.has(video['R'])) continue;
+                    if (category !== 'artist' && seenArtists.has(video['A'])) continue;
+                }
+
+                seenVideoIds.add(fullId);
+                seenSongs.add(video['S']);
+                seenRagas.add(video['R']);
+                seenArtists.add(video['A']);
+
+                playList.push(`${video['I']}:${video['S']}:${video['R']}`);
+
+                // Take 1 track per file when sampling across multiple files
+                if (targetNames.length > 1) break;
+                if (playList.length >= JUKEBOX_LENGTH) break;
+            }
+            if (playList.length >= JUKEBOX_LENGTH) break;
+        }
+        if (playList.length >= JUKEBOX_LENGTH) break;
     }
-    setTimeout(function() { show_playlist(); }, 0);
+
+    sessionStorage['playlist'] = JSON.stringify(playList);
+    play_first();
+    show_playlist();
 }
 
 function show_playlist() {
@@ -531,7 +561,16 @@ function show_playlist() {
     const info_list = [];
     for (const [i, video] of play_list.entries()) {
         const parts = video.split(':');
-        info_dict = { 'N' : i + 1, 'I' : parts[0], 'S' : parseInt(parts[1]), 'R' : parseInt(parts[2]) };
+        const rawId = parts.at(0);
+        const cleanId = rawId.split('&').at(0);
+        const hasTimestamp = rawId.includes('&start=');
+        const displayId = hasTimestamp ? `${cleanId} ⏱` : cleanId;
+        info_dict = {
+            'N' : i + 1,
+            'I' : displayId,
+            'S' : parseInt(parts.at(1)),
+            'R' : parseInt(parts.at(2))
+        };
         get_folder_value('song', info_dict, 'S', 'S');
         get_folder_value('raga', info_dict, 'R', 'R');
         info_list.push(info_dict);
@@ -548,7 +587,10 @@ function show_playlist() {
     const JUKEBOX_LIST = [ { 'N' : 'Popularity' }, { 'N' : 'Views' }, { 'N' : 'Artist' }, { 'N' : 'Composer' },
                            { 'N' : 'Raga' }, { 'N' : 'Song' }, { 'N' : 'Type' }
                          ];
-    const template_html = Mustache.render(title_template, { 'jukebox' : JUKEBOX_LIST });
+    const activeFilter = sessionStorage['playlist_filter'] || '';
+    const filterLabel = activeFilter ? `Playlist Filter: ${activeFilter}` : 'Playlist Filter';
+    const template_html = Mustache.render(title_template, { 'jukebox' : JUKEBOX_LIST, 'filterLabel' : filterLabel });
+
     title = '<div class="row"><div class="col">' + title + '</div>' + template_html + ' </div>';
     const header_list = [ header_dict ];
     const list_data = { 'playlist' : { 'header' : header_list, 'videos' : info_list } };
@@ -1299,6 +1341,13 @@ function collection_init(collection, default_video) {
     sessionStorage.clear();
     window.addEventListener('storage', on_storage_event, false);
     window.addEventListener('popstate', handle_popstate);
+
+    document.getElementById('DIALOG_BOX').addEventListener('hidden.bs.modal', function () {
+        document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+        document.body.classList.remove('modal-open');
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('padding-right');
+    });
 
     document.addEventListener('DOMContentLoaded', function() {
         if (document.readyState === "interactive" || document.readyState === "complete" ) {

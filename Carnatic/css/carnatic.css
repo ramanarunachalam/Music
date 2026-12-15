@@ -314,3 +314,295 @@ td.keycol:hover {
 .black.active {
     background-color: #333;
 }
+
+#DIALOG_BOX .modal-content {
+    background-color: var(--indic-card-body-bg);
+}
+
+#DIALOG_BOX .table td {
+    color: var(--indic-td);
+    background-color: var(--indic-td-bg);
+}
+
+.clip-badge, .concert-badge {
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 0.35em 0.65em;
+    border-radius: 5px;
+    vertical-align: middle;
+    display: inline-flex;
+    align-items: center;
+    min-width: 88px;
+    justify-content: center;
+}
+
+.clip-badge i {
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.clip-badge a,
+.action-pill a {
+    color: inherit !important;
+    border-right: none !important;
+    padding-right: 0 !important;
+    margin-right: 0 !important;
+    display: inline-flex;
+    align-items: center;
+}
+
+.clip-badge a:last-child:hover {
+    text-decoration: underline !important;
+}
+
+.clip-badge, .action-pill {
+    gap: 0.45em;
+}
+
+.clip-badge a:first-child,
+.action-pill a:first-child {
+    border-right: 1px solid currentColor;
+    padding-right: 0.45em;
+    margin-right: 0;
+    display: inline-flex;
+    align-items: center;
+}
+
+.clip-badge a:last-child,
+.action-pill a:last-child {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Playable Clip Badge (Solid Cool Tone) */
+[data-bs-theme=light] .clip-badge {
+    background-color: #d8e2dc;
+    color: #1b4332 !important;
+    border: 1px solid #95b8a4;
+}
+
+[data-bs-theme=dark] .clip-badge {
+    background-color: #24362d;
+    color: #95d5b2 !important;
+    border: 1px solid #406351;
+}
+
+/* Concert Item Badge (Dashed Warm Tone) */
+[data-bs-theme=light] .concert-badge {
+    background-color: #e6dcc8;
+    color: #4a2e00 !important;
+    border: 1px dashed #8c734b;
+}
+
+[data-bs-theme=dark] .concert-badge {
+    background-color: #3a3224;
+    color: #ffd98e !important;
+    border: 1px dashed #b59867;
+}
+
+/* Desktop: keep left column sticky and tall */
+@media (min-width: 992px) {
+    #LIST {
+        position: sticky;
+        top: 0;
+        align-self: flex-start;
+    }
+}
+
+/* Mobile Portrait: compact alphabet list & horizontal scroll for piano */
+@media (max-width: 991.98px) {
+    #ALPHABET_DATA {
+        height: 40vh;
+    }
+
+    .PIANO {
+        max-width: 100%;
+        overflow-x: auto;
+        justify-content: flex-start;
+        padding-bottom: 6px;
+    }
+
+    ul.UL_LIST {
+        padding-left: 0.75rem;
+    }
+
+    ul.UL_LIST li {
+        margin-bottom: 0.65rem;
+        line-height: 1.6;
+    }
+}
+
+@media (max-width: 991.98px) {
+    #MENU_DATA .navbar-nav:last-child {
+        justify-content: center !important;
+        row-gap: 0.35rem;
+        column-gap: 0.65rem;
+        padding: 0.25rem 0.5rem;
+    }
+
+    #MENU_DATA .NAV_STYLE {
+        font-size: 1.25rem;
+    }
+
+    #MENU_DATA .nav-link {
+        padding: 0.35rem 0.5rem;
+    }
+}
+
+@media (max-width: 991.98px) {
+    ul.UL_LIST {
+        padding-left: 0;
+    }
+
+    ul.UL_LIST li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.45rem;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+    }
+
+    /* Keep thumbnail and both badges together on the first line */
+    ul.UL_LIST li .IMAGE_STYLE {
+        width: 56px !important;
+        height: 42px !important;
+        flex-shrink: 0;
+    }
+
+    ul.UL_LIST li .clip-badge,
+    ul.UL_LIST li .concert-badge {
+        font-size: 0.8rem;
+        padding: 0.25em 0.5em;
+        min-width: auto;
+    }
+
+    ul.UL_LIST li .action-pill {
+        margin-left: 0 !important;
+    }
+
+    /* Force metadata links (Raga, Artist, Composer) onto a clean second line */
+    ul.UL_LIST li > a[href^="javascript:load_content_data"],
+    ul.UL_LIST li > i.bi {
+        font-size: 0.92rem;
+    }
+}
+
+@media (max-width: 991.98px) {
+    #ALPHABET_LIST {
+        height: 60vh;
+        overflow-y: auto;
+        flex-shrink: 0;
+    }
+
+    #ALPHABET_DATA {
+        height: 60vh;
+        overflow-y: auto;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .PIANO {
+        transform: scale(0.8);
+        transform-origin: top center;
+        margin-bottom: -35px; /* Reclaim the 20% vertical space scaled down */
+    }
+
+    .white {
+        width: 40px;
+        height: 200px; /* Keep original 50*4 height so inline text offset stays inside key */
+    }
+
+    .black {
+        width: 24px;
+        height: 120px; /* Keep original 30*4 height */
+        margin-left: -12px;
+        margin-right: -12px;
+    }
+
+    .key p {
+        font-size: 0.72rem;
+    }
+}
+
+@media (max-width: 991.98px) {
+    ul.UL_LIST {
+        padding-left: 0;
+    }
+
+    ul.UL_LIST li {
+        display: grid;
+        grid-template-columns: 60px 1fr;
+        column-gap: 0.65rem;
+        align-items: start;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+    }
+
+    ul.UL_LIST li > img.IMAGE_STYLE {
+        grid-column: 1;
+        width: 60px !important;
+        height: 45px !important;
+        margin-top: 2px;
+    }
+
+    ul.UL_LIST li > .song-details {
+        grid-column: 2;
+        display: block !important;
+        line-height: 1.75;
+    }
+
+    ul.UL_LIST li .action-pill {
+        margin-left: 0 !important;
+    }
+}
+
+#BACK_TO_TOP {
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px !important;
+    height: 46px !important;
+    right: 20px !important;
+    bottom: 24px !important;
+}
+
+@media (max-width: 991.98px) {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    #BACK_TO_TOP {
+        width: 38px !important;
+        height: 38px !important;
+        right: 12px !important;
+        bottom: calc(36px + env(safe-area-inset-bottom)) !important;
+    }
+
+    #BACK_TO_TOP i {
+        font-size: 1rem !important;
+    }
+}
+
+@media (max-width: 991.98px) {
+    #DIALOG_BOX .modal-body {
+        padding: 0.65rem;
+    }
+
+    #CONCERT_TABLE td,
+    #PLAYLIST_TABLE td,
+    #PLAYLIST_TABLE th {
+        font-size: 0.82rem;
+        padding: 0.35rem 0.4rem;
+        white-space: nowrap;
+    }
+
+    /* Keep track numbers and durations compact on one line */
+    #CONCERT_TABLE td:first-child,
+    #CONCERT_TABLE td:last-child {
+        white-space: nowrap;
+    }
+}
+

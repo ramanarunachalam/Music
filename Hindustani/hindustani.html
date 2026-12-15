@@ -28,16 +28,16 @@
             title="Go to Top">
       <i class="bi bi-arrow-up fs-5"></i>
     </button>
-    <header id="MENU_DATA" class="navbar navbar-expand sticky-top bg-body-tertiary nav-fill"></header>
+    <header id="MENU_DATA" class="navbar navbar-expand-lg sticky-top bg-body-tertiary nav-fill"></header>
     <div class="container-fluid">
-      <div class="d-flex flex-row">
-        <div id="LIST" class="sticky-top d-flex flex-column col-4">
+      <div class="d-flex flex-column flex-lg-row">
+        <div id="LIST" class="d-flex flex-column col-12 col-lg-4">
           <div id="PLAYER" class="p-2">
             <iframe id="FRAME_PLAYER" name="FRAME_PLAYER" frameBorder="0" allowTransparency="true"; background="transparent"; style="visibility:hidden;" onload="this.style.visibility = 'visible';" allow="autoplay" loading="lazy" scrolling="no"; ></iframe>
           </div>
           <div id="MENU" class="p-2"></div>
         </div>
-        <div id="CONTENT" class="col-8">
+        <div id="CONTENT" class="col-12 col-lg-8 mt-3 mt-lg-0">
           <div id="PAGE_HEADER" class="card">
             <div class="card-header">
               <h3 class="CONTENT_HEADER">
@@ -87,8 +87,7 @@
 
     <script type="text/html" id="page-menu-template">
       {{#menus}}
-        <ul class="navbar-nav col-4">
-          &nbsp; &nbsp;
+        <ul class="navbar-nav col-12 col-lg-4 px-2 mb-1 mb-lg-0">
           <li class="nav-item">
             <form class="d-flex" allow="microphone;" method="GET" action="javascript:load_search_data();" role="search">
               <div class="input-group">
@@ -100,7 +99,7 @@
             </form>
           </li>
         </ul>
-        <ul class="navbar-nav col-8">
+        <ul class="navbar-nav col-12 col-lg-8 flex-row flex-wrap justify-content-around align-items-center">
           <li class="nav-item">
             <a class="nav-link" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true" title="<em>{{APP}}</em>" href='https://play.google.com/store/apps/details?id=com.indic.carnatic' target="_blank" >
               <i id="APP_ICON" class="bi bi-android2 NAV_STYLE"></i>
@@ -185,7 +184,7 @@
     </script>
 
     <script type="text/html" id="page-info-template">
-      <div class="col-7 d-flex flex-column align-items-center">
+      <div class="col-12 col-md-7 d-flex flex-column align-items-center mb-3 mb-md-0">
         {{#poster}}
         <center>
           <img src="{{P}}" class="img-thumbnail POSTER mb-2" loading="lazy" />
@@ -207,7 +206,7 @@
         </div>
         {{/keyboard}}
       </div>
-      <div class="col-5">
+      <div class="col-12 col-md-5">
         <table border="0" cellpadding="4" class="table table-bordered table-hover table-condensed" >
           <tbody>
             {{#stats}}
@@ -288,38 +287,56 @@
               <ol start="1">
                 <li>
                   <span>
-                    <i class="bi bi-folder align-middle ICON_STYLE"></i>
+                    <i class="bi bi-{{HI}} align-middle ICON_STYLE me-1"></i>
                     <a class="TEXT_COLOR" href="javascript:load_content_data('{{HT}}', '{{HD}}');"><b>{{HN}}</b></a> <font class="NUM_COLOR">({{HC}})</font>
+                    {{#SHARED_META}}
+                      <span class="TEXT_COLOR opacity-75"> &middot; <i class="bi bi-{{I}} me-1"></i><a class="TEXT_COLOR" href="javascript:load_content_data('{{T}}', '{{D}}');">{{N}}</a></span>
+                    {{/SHARED_META}}
                   </span>
+                </li>
+                <ul class="UL_LIST">
+                  {{#songs}}
+                  <li class="my-1">
+                    <img class="IMAGE_STYLE" src="https://i.ytimg.com/vi/{{Y}}" loading="lazy">&nbsp;&nbsp;
+                    <div class="song-details d-inline">
+                    {{#VZ}}
+                    <span class="badge clip-badge">
+                      <a href="javascript:void(0);" title="Play in embedded player" onclick="handle_playlist_command('play', '{{I}}:{{PS}}:{{PR}}');" class="text-decoration-none">
+                        <i class="bi bi-play-fill me-1"></i>
+                      </a>
+                      <span class="opacity-50 mx-1">|</span>
+                      <a href="javascript:void(0);" title="View video & concert details" onclick="get_youtube_video_info('{{I}}')" class="text-decoration-none">
+                        {{D}}
+                      </a>
+                    </span>
+                    {{/VZ}}
+                    {{^VZ}}
+                    <a href="https://www.youtube.com/watch?v={{I}}" target="_blank" class="badge concert-badge text-decoration-none"
+                       title="Part of a concert (no song timestamp). Click to open concert on YouTube from start.">
+                      <i class="bi bi-music-note-list me-1"></i>Concert
+                    </a>
+                    {{/VZ}}
+                    <br class="d-lg-none">
+                    {{#FD}}<span class="d-none d-lg-inline"> - </span><span class="me-2"><i class="bi bi-{{FI}} align-middle opacity-75 me-1"></i><a class="align-middle" href="javascript:load_content_data('{{FT}}', '{{FD}}');">{{FN}}</a></span>{{/FD}}
+                    {{#SD}}<span class="d-none d-lg-inline"> - </span><span class="me-2"><i class="bi bi-{{SI}} align-middle opacity-75 me-1"></i><a class="align-middle" href="javascript:load_content_data('{{ST}}', '{{SD}}');">{{SN}}</a></span>{{/SD}}
+                    {{#TD}}<span class="d-none d-lg-inline"> - </span><span class="me-2"><i class="bi bi-{{TI}} align-middle opacity-75 me-1"></i><a class="align-middle" href="javascript:load_content_data('{{TT}}', '{{TD}}');">{{TN}}</a></span>{{/TD}}
+                    <br class="d-lg-none">
+                    <span class="badge {{#VZ}}clip-badge{{/VZ}}{{^VZ}}concert-badge{{/VZ}} action-pill ms-2">
+                      <a href="javascript:show_concert_info('{{HNC}}', '{{I}}')" title="View concert tracklist" class="text-decoration-none pe-2">
+                        <i class="bi bi-{{KI}}"></i>
+                      </a>
+                      <span class="opacity-50 mx-1">|</span>
+                      <a href="https://www.youtube.com/watch?v={{I}}" target="_blank" title="Watch on YouTube" class="text-decoration-none ps-2">
+                        <i class="bi bi-youtube"></i>
+                      </a>
+                    {{#VZ}}
+                    <small class="align-middle opacity-75 ms-2">({{V}} {{ViewName}})</small>
+                    {{/VZ}}
+                    </div>
                   </li>
-                  <ul class="UL_LIST">
-                    {{#songs}}
-                    <li>
-                      <img class="IMAGE_STYLE" src="https://i.ytimg.com/vi/{{Y}}">&nbsp;&nbsp;
-                      {{#VZ}}
-                      <a href="javascript:void(0);" onclick="handle_playlist_command('play', '{{I}}:{{PS}}:{{PR}}');">
-                        <i class="bi bi-play align-middle ICON_STYLE"></i>
-                      </a>
-                      {{/VZ}}
-                      {{^VZ}}
-                        <i class="bi bi-exclamation align-middle ICON_STYLE"></i>
-                      {{/VZ}}
-                      <a class="align-middle" href="javascript:void(0);" onclick="get_youtube_video_info('{{I}}')">{{D}}</a> -
-                      {{#FD}}<a class="align-middle" href="javascript:load_content_data('{{FT}}', '{{FD}}');">{{FN}}</a> - {{/FD}}
-                      {{#SD}}<a class="align-middle" href="javascript:load_content_data('{{ST}}', '{{SD}}');">{{SN}}</a> - {{/SD}}
-                      {{#TD}}<a class="align-middle" href="javascript:load_content_data('{{TT}}', '{{TD}}');">{{TN}}</a> - {{/TD}}
-                      <span class="align-middle">{{V}} {{ViewName}}</span> &nbsp;
-                      <a href="javascript:show_concert_info('{{HNC}}', '{{I}}')">
-                        <i class="bi bi-{{KI}} align-middle ICON_STYLE"></i>
-                      </a>
-                      &nbsp; 
-                      <a href="https://www.youtube.com/watch?v={{I}}" target="_blank">
-                        <i class="bi bi-youtube align-middle ICON_STYLE"></i>
-                      </a>
-                    </li>
-                    {{/songs}}
-                  </ul>
-                </ol>
+                  {{/songs}}
+                </ul>
+              </ol>
             {{/folder}}
           </div>
         </div>
@@ -375,23 +392,20 @@
     </script>
 
     <script type="text/html" id="modal-playlist-title-template">
-        <div class="col-auto">
-          <i class="bi bi-card-list ICON_STYLE"></i>
-        </div>
-        <div class="col-auto">
-          <div class="dropdown">
-            <a class="dropdown-toggle ICON_STYLE" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">{{filterLabel}}</a>
-            <ul class="dropdown-menu dropdown-menu-end">
-              {{#jukebox}}
-              <li><a class="dropdown-item TEXT_COLOR" href="javascript:create_jukebox('{{N}}');">{{N}}</a></li>
-              {{/jukebox}}
-            </ul>
-          </div>
+        <i class="bi bi-card-list ICON_STYLE"></i>
+        <div class="dropdown">
+          <a class="dropdown-toggle TEXT_COLOR fs-5 text-decoration-none" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">{{filterLabel}}</a>
+          <ul class="dropdown-menu">
+            {{#jukebox}}
+            <li><a class="dropdown-item TEXT_COLOR" href="javascript:create_jukebox('{{N}}');">{{N}}</a></li>
+            {{/jukebox}}
+          </ul>
         </div>
     </script>
 
     <script type="text/html" id="modal-playlist-template">
         {{#playlist}}
+        <div class="table-responsive">
         <table id="PLAYLIST_TABLE" class="table table-hover table-condensed">
           {{#header}}
           <tr><th>{{N}}</th><th>{{I}}</th><th>{{SN}}</th><th>{{RN}}</th><th></th></tr>
@@ -403,10 +417,12 @@
           </tr>
           {{/videos}}
         </table>
+        </div>
         {{/playlist}}
     </script>
 
     <script type="text/html" id="modal-concert-template">
+        <div class="table-responsive">
         <table id="CONCERT_TABLE" class="table table-hover table-condensed">
         {{#concert}}
           <tr>
@@ -414,13 +430,15 @@
           </tr>
         {{/concert}}
         </table>
+        </div>
     </script>
 
     <script type="text/html" id="modal-videoinfo-template">
+      <div class="d-flex flex-column align-items-center">
         {{#videoimage}}
-          <center><img class="img-thumbnail POSTER" src="{{P}}" loading="lazy" /></center>
+          <img class="img-thumbnail POSTER mb-2" src="{{P}}" loading="lazy" />
         {{/videoimage}}
-        <table border="0" cellpadding="4" class="table table-bordered table-hover table-condensed" >
+        <table border="0" cellpadding="4" class="table table-bordered table-hover table-condensed w-auto mx-auto">
           <tbody>
           {{#videoinfo}}
             <tr><td><em>{{N}}</em></td><td>{{C}}</td></tr>
@@ -437,6 +455,7 @@
         {{/concert}}
         </table>
         {{/concert.length}}
+      </div>
     </script>
 
     <script type="text/html" id="lang-key-template">

@@ -591,7 +591,7 @@ function show_playlist() {
     const filterLabel = activeFilter ? `Playlist Filter: ${activeFilter}` : 'Playlist Filter';
     const template_html = Mustache.render(title_template, { 'jukebox' : JUKEBOX_LIST, 'filterLabel' : filterLabel });
 
-    title = '<div class="row"><div class="col">' + title + '</div>' + template_html + ' </div>';
+    title = '<div class="d-flex align-items-center gap-2">' + template_html + '</div>';
     const header_list = [ header_dict ];
     const list_data = { 'playlist' : { 'header' : header_list, 'videos' : info_list } };
     render_modal_dialog(title, 'modal-playlist-template', list_data)
@@ -628,6 +628,7 @@ function get_concert_info(video_id, title, real_title) {
             get_folder_value('composer', info_dict, 'C', 'C');
             if (info_dict['CN'] === '?') info_dict['CN'] = '';
             info_dict['IN'] = i;
+            if (info_dict['D'] === '0:00') info_dict['D'] = '';
             new_video_list.push(info_dict);
         }
         i++;
@@ -758,7 +759,7 @@ function translate_folder_id_to_data(category, id, data) {
         const folder = folder_list[+f_id];
         const [ v_category, v_id, video_ids ] = folder;
         const video_id_list = video_ids.split(',');
-        const new_folder = { HT: f_category, HC: video_id_list.length };
+        const new_folder = { HT: f_category, HI: MENU_ICON_DICT[f_category], HC: video_id_list.length };
         new_folder[f_type] = v_id;
         get_folder_value(f_category, new_folder, 'H', f_type);
         if (f_category === 'song') new_folder['HNC'] = new_folder['HN'];
@@ -770,6 +771,7 @@ function translate_folder_id_to_data(category, id, data) {
                 if (video[sd[m]] === 0) continue;
                 const c = OF[m] + 'T';
                 video[c] = st[m];
+                video[OF[m] + 'I'] = MENU_ICON_DICT[st[m]];
                 get_folder_value(st[m], video, OF[m], sd[m]);
             }
             video['PS'] = video['S'];
@@ -777,12 +779,48 @@ function translate_folder_id_to_data(category, id, data) {
             const imageId = video['I'].split('&')[0];
             const path = IMAGE_MAP[video['J']] ?? 'maxdefault.jpg';
             video['Y'] = `${imageId}/${path}`;
-            if (video['I'] in window.CONCERT_DATA) { video['KC'] = video['I']; video['KI'] = 'layers'; }
-            else if (video['V'] === '0') { video['KI'] = 'file-earmark-x'; }
-            else if (video['I'] !== imageId) { video['KI'] = 'file-earmark-text'; }
-            else { video['KI'] = 'file-earmark-play'; }
-            video['VZ'] = video['V'] !== '0';
+
+            const isUnindexedConcert = (video['V'] === '0');
+            video['VZ'] = !isUnindexedConcert;
+            video['IS_CONCERT_ITEM'] = isUnindexedConcert;
+
+            if (video['I'] in window.CONCERT_DATA) {
+                video['KC'] = video['I'];
+                video['KI'] = 'layers';
+                video['KT'] = 'Indexed Concert (Click for tracklist)';
+            } else if (isUnindexedConcert) {
+                video['KI'] = 'file-earmark-x';
+                video['KT'] = 'Part of a full concert recording — plays from 0:00';
+            } else if (video['I'] !== imageId) {
+                video['KI'] = 'file-earmark-text';
+                video['KT'] = 'Timestamped clip inside a longer video';
+            } else {
+                video['KI'] = 'file-earmark-play';
+                video['KT'] = 'Standalone recording';
+            }
+            if (!video['VZ']) video['D'] = '';
             new_video_list.push(video);
+        }
+        // Inside translate_folder_id_to_data(...) right after building new_video_list:
+        if (new_video_list.length > 0) {
+            const sharedParts = [];
+            for (const prefix of OF) { // ['F', 'S', 'T']
+                const firstId = new_video_list[0][prefix + 'D'];
+                const firstName = new_video_list[0][prefix + 'N'];
+                const firstType = new_video_list[0][prefix + 'T'];
+                if (!firstId || !firstName) continue;
+
+                // Check if every video in this folder shares the exact same value
+                const allSame = new_video_list.every(v => v[prefix + 'D'] === firstId);
+                if (allSame) {
+                    sharedParts.push({ T: firstType, D: firstId, N: firstName, I: MENU_ICON_DICT[firstType] });
+                    // Clear from individual rows so it doesn't repeat
+                    for (const v of new_video_list) {
+                        v[prefix + 'D'] = '';
+                    }
+                }
+            }
+            new_folder['SHARED_META'] = sharedParts;
         }
         new_folder[C_PLURAL] = new_video_list;
         new_folder_list.push(new_folder)
@@ -1012,6 +1050,12 @@ function handle_search_word(search_word) {
         render_card_template('page-context-search-template', 'PAGE_INFO', row_data);
     }
     render_data_template('', '', item_data);
+    if (window.innerWidth < 992) {
+        const menuEl = document.getElementById('MENU');
+        if (menuEl) {
+            menuEl.style.display = (search_word.trim() === '') ? 'block' : 'none';
+        }
+    }
     window.scrollTo(0, 0);
     add_history('search', { 'category' : window.NAV_CATEGORY, 'search' : search_word });
 }
@@ -1113,6 +1157,10 @@ function get_youtube_video_info(id) {
 }
 
 function load_nav_data(category, element) {
+    const menuEl = document.getElementById('MENU');
+    if (menuEl && category !== 'about') {
+        menuEl.style.display = 'block';
+    }
     if (category !== 'about') window.NAV_CATEGORY = category;
     if (element !== undefined && category !== 'about') {
         window.ACTIVE_MENU = set_link_active_state(element, window.ACTIVE_MENU);
@@ -1122,6 +1170,11 @@ function load_nav_data(category, element) {
 }
 
 function load_content_data(category, name, element, new_context_list) {
+    if (window.innerWidth < 992) {
+        document.getElementById('CONTENT')?.scrollIntoView({ behavior: 'smooth' });
+        const menuEl = document.getElementById('MENU');
+        if (menuEl) menuEl.style.display = 'none';
+    }
     if (element !== undefined) {
         window.ACTIVE_NAV = set_link_active_state(element, window.ACTIVE_NAV);
     }
@@ -1135,9 +1188,6 @@ function load_content_data(category, name, element, new_context_list) {
 function load_init_data(data_set_list) {
     const lang = window.RENDER_LANGUAGE;
     const [ id_data, about_data, lang_data, concert_data ] = data_set_list;
-    if (window.innerWidth < 992) {
-        show_modal_dialog(...VIEW_IN_LANDSCAPE_MSG)
-    }
     window.ID_DATA = id_data;
     window.ABOUT_DATA = about_data;
     window.LANG_DATA = lang_data;

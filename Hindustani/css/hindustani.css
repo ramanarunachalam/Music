@@ -319,6 +319,27 @@ td.keycol:hover {
     background-color: var(--indic-td-bg);
 }
 
+#DIALOG_BOX .modal-dialog {
+    max-width: 540px;
+    margin: 1.75rem auto;
+}
+
+#DIALOG_BOX .modal-body img {
+    max-width: 100%;
+    max-height: 220px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto 0.75rem auto;
+}
+
+#DIALOG_BOX .table {
+    margin-bottom: 0;
+    table-layout: fixed;
+    word-wrap: break-word;
+}
+
 .clip-badge, .concert-badge {
     font-size: 0.88rem;
     font-weight: 600;
@@ -369,6 +390,12 @@ td.keycol:hover {
     align-items: center;
 }
 
+.clip-badge:empty,
+.concert-badge:empty,
+.action-pill:empty {
+    display: none !important;
+}
+
 /* Playable Clip Badge (Solid Cool Tone) */
 [data-bs-theme=light] .clip-badge {
     background-color: #d8e2dc;
@@ -382,7 +409,7 @@ td.keycol:hover {
     border: 1px solid #406351;
 }
 
-/* Concert Item Badge (Dashed Warm Tone) */
+/* Item Badge (Dashed Warm Tone) */
 [data-bs-theme=light] .concert-badge {
     background-color: #e6dcc8;
     color: #4a2e00 !important;
@@ -395,7 +422,25 @@ td.keycol:hover {
     border: 1px dashed #b59867;
 }
 
-/* Desktop: keep left column sticky and tall */
+.meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+}
+
+#BACK_TO_TOP {
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px !important;
+    height: 46px !important;
+    right: 20px !important;
+    bottom: 24px !important;
+}
+
+/* 1. Desktop (992px and wider) */
 @media (min-width: 992px) {
     #LIST {
         position: sticky;
@@ -404,30 +449,13 @@ td.keycol:hover {
     }
 }
 
-/* Mobile Portrait: compact alphabet list & horizontal scroll for piano */
+/* 2. Tablets & Mobile (smaller than 992px) */
 @media (max-width: 991.98px) {
-    #ALPHABET_DATA {
-        height: 40vh;
-    }
-
-    .PIANO {
+    html, body {
         max-width: 100%;
-        overflow-x: auto;
-        justify-content: flex-start;
-        padding-bottom: 6px;
+        overflow-x: hidden;
     }
 
-    ul.UL_LIST {
-        padding-left: 0.75rem;
-    }
-
-    ul.UL_LIST li {
-        margin-bottom: 0.65rem;
-        line-height: 1.6;
-    }
-}
-
-@media (max-width: 991.98px) {
     #MENU_DATA .navbar-nav:last-child {
         justify-content: center !important;
         row-gap: 0.35rem;
@@ -442,48 +470,7 @@ td.keycol:hover {
     #MENU_DATA .nav-link {
         padding: 0.35rem 0.5rem;
     }
-}
 
-@media (max-width: 991.98px) {
-    ul.UL_LIST {
-        padding-left: 0;
-    }
-
-    ul.UL_LIST li {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.35rem 0.45rem;
-        padding: 0.5rem 0;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
-    }
-
-    /* Keep thumbnail and both badges together on the first line */
-    ul.UL_LIST li .IMAGE_STYLE {
-        width: 56px !important;
-        height: 42px !important;
-        flex-shrink: 0;
-    }
-
-    ul.UL_LIST li .clip-badge,
-    ul.UL_LIST li .concert-badge {
-        font-size: 0.8rem;
-        padding: 0.25em 0.5em;
-        min-width: auto;
-    }
-
-    ul.UL_LIST li .action-pill {
-        margin-left: 0 !important;
-    }
-
-    /* Force metadata links (Raga, Artist, Composer) onto a clean second line */
-    ul.UL_LIST li > a[href^="javascript:load_content_data"],
-    ul.UL_LIST li > i.bi {
-        font-size: 0.92rem;
-    }
-}
-
-@media (max-width: 991.98px) {
     #ALPHABET_LIST {
         height: 60vh;
         overflow-y: auto;
@@ -494,79 +481,85 @@ td.keycol:hover {
         height: 60vh;
         overflow-y: auto;
     }
-}
 
-@media (max-width: 575.98px) {
     .PIANO {
-        transform: scale(0.8);
-        transform-origin: top center;
-        margin-bottom: -35px; /* Reclaim the 20% vertical space scaled down */
+        max-width: 100%;
+        overflow-x: auto;
+        justify-content: flex-start;
+        padding-bottom: 6px;
     }
 
-    .white {
-        width: 40px;
-        height: 200px; /* Keep original 50*4 height so inline text offset stays inside key */
-    }
-
-    .black {
-        width: 24px;
-        height: 120px; /* Keep original 30*4 height */
-        margin-left: -12px;
-        margin-right: -12px;
-    }
-
-    .key p {
-        font-size: 0.72rem;
-    }
-}
-
-@media (max-width: 991.98px) {
     ul.UL_LIST {
         padding-left: 0;
     }
 
     ul.UL_LIST li {
-        display: grid;
-        grid-template-columns: 60px 1fr;
-        column-gap: 0.65rem;
-        align-items: start;
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 0.5rem;
         padding: 0.65rem 0;
+        margin-bottom: 0.65rem;
+        line-height: 1.6;
         border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+        font-size: 0; /* Collapses the &nbsp;&nbsp; after <img> */
     }
 
-    ul.UL_LIST li > img.IMAGE_STYLE {
-        grid-column: 1;
-        width: 60px !important;
-        height: 45px !important;
-        margin-top: 2px;
+    ul.UL_LIST li > img.IMAGE_STYLE,
+    ul.UL_LIST li .IMAGE_STYLE {
+        width: 56px !important;
+        height: 42px !important;
+        margin: 0 !important;
+        flex-shrink: 0;
     }
 
+    /* Lay out .song-details as a flex-wrap row where badges sit on Line 1 and metadata wraps below */
     ul.UL_LIST li > .song-details {
-        grid-column: 2;
-        display: block !important;
-        line-height: 1.75;
+        flex: 1 1 0%;
+        min-width: 0;
+        display: flex !important;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.5rem;
+        font-size: 0.92rem;
+        line-height: 1.6;
+    }
+
+    /* Hide the mobile <br class="d-lg-none"> tags so badges aren't forced onto separate rows */
+    ul.UL_LIST li > .song-details br.d-lg-none {
+        display: none !important;
+    }
+
+    /* Row 1: First badge and second badge (.action-pill) sit side-by-side right next to the image */
+    ul.UL_LIST li .clip-badge,
+    ul.UL_LIST li .concert-badge {
+        order: 1;
+        font-size: 0.78rem;
+        padding: 0.24em 0.5em;
+        min-width: auto;
+        margin: 0 !important;
     }
 
     ul.UL_LIST li .action-pill {
+        order: 2;
         margin-left: 0 !important;
     }
-}
 
-#BACK_TO_TOP {
-    padding: 0 !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 46px !important;
-    height: 46px !important;
-    right: 20px !important;
-    bottom: 24px !important;
-}
+    /* Row 2: Metadata spans (Raga, Artist, Composer) sit cleanly underneath the badges */
+    ul.UL_LIST li > .song-details > span.me-2 {
+        order: 3;
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+        margin-right: 0.35rem !important;
+    }
 
-@media (max-width: 991.98px) {
-    html, body {
-        max-width: 100%;
-        overflow-x: hidden;
+    /* Keep shared metadata (dot + icon + artist/raga) together on the same line */
+    #PAGE_VIDEOS ol > li > span > span.TEXT_COLOR.opacity-75 {
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+        gap: 0.2rem;
     }
 
     #BACK_TO_TOP {
@@ -579,9 +572,7 @@ td.keycol:hover {
     #BACK_TO_TOP i {
         font-size: 1rem !important;
     }
-}
 
-@media (max-width: 991.98px) {
     #DIALOG_BOX .modal-body {
         padding: 0.65rem;
     }
@@ -593,11 +584,30 @@ td.keycol:hover {
         padding: 0.35rem 0.4rem;
         white-space: nowrap;
     }
+}
 
-    /* Keep track numbers and durations compact on one line */
-    #CONCERT_TABLE td:first-child,
-    #CONCERT_TABLE td:last-child {
-        white-space: nowrap;
+/* 3. Small Portrait Phones (smaller than 576px) */
+@media (max-width: 575.98px) {
+    .PIANO {
+        transform: scale(0.8);
+        transform-origin: top center;
+        margin-bottom: -35px;
+    }
+
+    .white {
+        width: 40px;
+        height: 200px;
+    }
+
+    .black {
+        width: 24px;
+        height: 120px;
+        margin-left: -12px;
+        margin-right: -12px;
+    }
+
+    .key p {
+        font-size: 0.72rem;
     }
 }
 

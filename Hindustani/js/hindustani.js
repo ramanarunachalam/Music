@@ -1,7 +1,9 @@
-const LANG_PARAMS =[ 'English', 'English' ];
+const LG_BREAKPOINT = 992;
+const LANG_PARAMS   = [ 'English', 'English' ];
+
 const DEFAULT_VIDEO_ID    = "_tdYY6lUw9g"; 
 const DEFAULT_YOUTUBE_URL = `https://www.youtube.com/embed/${DEFAULT_VIDEO_ID}?enablejsapi=1`;
-const HISTORY_TITLE = 'Hindusthani';
+const HISTORY_TITLE       = 'Hindusthani';
 
 const SEARCH_TOOLTIP = 'Prefix Search <br/> e.g. malhar kamod <br/> Phonetic Search <br/> e.g. kanada <br/> Language Search <br/> e.g. यमन <br/> Context Search <br/> e.g. bhimsen : pag : malkauns';
 const MIC_TOOLTIP = 'Only in Chrome';
@@ -250,7 +252,12 @@ function get_month_text(value) {
 }
 
 function load_menu_data(lang, nav_category) {
-    transliterator_lang_init(lang);
+    try {
+        transliterator_lang_init(lang);
+    } catch (e) {
+        setTimeout(() => load_menu_data(lang, nav_category), 150);
+        return;
+    }
 
     const item_list = CATEGORY_DICT['categories'];
     for (const obj of item_list) {
@@ -662,6 +669,7 @@ function render_nav_template(category, data) {
         const id_list = letter_dict[letter].split(',');
         const item_list = [];
         for (const h_id of id_list) {
+            if (!id_data || !id_data[h_id]) continue;
             let [h_text, f_text] = id_data[h_id];
             const n_text = get_phonetic_text(category, h_id);
             const item = { H: h_text, N: n_text };
@@ -732,6 +740,10 @@ function get_folder_value(category, info, prefix, v) {
     const id_data = window.ID_DATA[category];
     const h_name = prefix + 'D';
     const h_id = info[v];
+    if (h_id === undefined || h_id === 0 || id_data === undefined || id_data[h_id] === undefined) {
+        //console.log(`FOLDER: ${category} ${v}, ${info[v]} ${h_name}`);
+        return;
+    }
     const [ h_text, f_text ] = id_data[h_id];
     const n_text = get_phonetic_text(category, h_id);
     const f_name = prefix + 'N';
@@ -1050,7 +1062,7 @@ function handle_search_word(search_word) {
         render_card_template('page-context-search-template', 'PAGE_INFO', row_data);
     }
     render_data_template('', '', item_data);
-    if (window.innerWidth < 992) {
+    if (window.innerWidth < LG_BREAKPOINT) {
         const menuEl = document.getElementById('MENU');
         if (menuEl) {
             menuEl.style.display = (search_word.trim() === '') ? 'block' : 'none';
@@ -1158,8 +1170,13 @@ function get_youtube_video_info(id) {
 
 function load_nav_data(category, element) {
     const menuEl = document.getElementById('MENU');
-    if (menuEl && category !== 'about') {
-        menuEl.style.display = 'block';
+    if (menuEl) {
+        if (category === 'about' && window.innerWidth < LG_BREAKPOINT) {
+            menuEl.style.display = 'none';
+            document.getElementById('CONTENT')?.scrollIntoView({ behavior: 'smooth' });
+        } else if (category !== 'about') {
+            menuEl.style.display = 'block';
+        }
     }
     if (category !== 'about') window.NAV_CATEGORY = category;
     if (element !== undefined && category !== 'about') {
@@ -1170,7 +1187,7 @@ function load_nav_data(category, element) {
 }
 
 function load_content_data(category, name, element, new_context_list) {
-    if (window.innerWidth < 992) {
+    if (window.innerWidth < LG_BREAKPOINT && (element !== undefined || new_context_list !== undefined)) {
         document.getElementById('CONTENT')?.scrollIntoView({ behavior: 'smooth' });
         const menuEl = document.getElementById('MENU');
         if (menuEl) menuEl.style.display = 'none';
@@ -1186,6 +1203,7 @@ function load_content_data(category, name, element, new_context_list) {
 }
 
 function load_init_data(data_set_list) {
+    if (!Array.isArray(data_set_list)) return;
     const lang = window.RENDER_LANGUAGE;
     const [ id_data, about_data, lang_data, concert_data ] = data_set_list;
     window.ID_DATA = id_data;

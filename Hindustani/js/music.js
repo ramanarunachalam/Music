@@ -1,13 +1,13 @@
-const LG_BREAKPOINT = 992;
-const LANG_PARAMS   = [ 'English', 'English' ];
+const LG_BREAKPOINT  = 992;
+const LANG_PARAMS    = [ 'English', 'English' ];
 
-const DEFAULT_VIDEO_ID    = "_tdYY6lUw9g"; 
-const DEFAULT_YOUTUBE_URL = `https://www.youtube.com/embed/${DEFAULT_VIDEO_ID}?enablejsapi=1`;
-const HISTORY_TITLE       = 'Hindusthani';
+const HISTORY_TITLE  = SITE_CONFIG.historyTitle;
 
-const SEARCH_TOOLTIP = 'Prefix Search <br/> e.g. malhar kamod <br/> Phonetic Search <br/> e.g. kanada <br/> Language Search <br/> e.g. यमन <br/> Context Search <br/> e.g. bhimsen : pag : malkauns';
-const MIC_TOOLTIP = 'Only in Chrome';
-const KBD_TOOLTIP = 'Language Keyboard';
+const SEARCH_TOOLTIP = SITE_CONFIG.searchTooltip;
+const MIC_TOOLTIP    = 'Only in Chrome';
+const KBD_TOOLTIP    = 'Language Keyboard';
+
+const FOLDER_BATCH_SIZE = 20;
 
 const VIDEO_INFO_KEY_LIST = new Set([ 'title', 'author_name' ]);
 const CC = [ 'I', 'R', 'D', 'V' ];
@@ -227,8 +227,14 @@ function on_storage_event(storageEvent) {
 }
 
 function get_lang_text(name, category, h_id) {
-    const category_data = window.LANG_DATA[name][category];
-    return category_data[h_id];
+    const category_data = window.LANG_DATA?.[name]?.[category];
+    if (category_data && category_data[h_id] !== undefined) {
+        return category_data[h_id];
+    }
+    if (name === 'phonetic' && window.ID_DATA?.[category]?.[h_id]) {
+        return window.ID_DATA[category][h_id][0];
+    }
+    return '';
 }
 
 function get_phonetic_text(category, h_id) {
@@ -273,8 +279,8 @@ function load_menu_data(lang, nav_category) {
         lang_list.push(d);
     }
     const menu_dict = { 'menus' : { 'LANGUAGE' : window.GOT_LANGUAGE, 'languages' : lang_list,
-                                    'S' : search, 'APP' : 'Android App', 'P' : playlist,
-                                    'B' : 'Brightness', 'BI' : 'brightness-high-fill',
+                                    'S' : search, 'APP' : 'Android App', 'APP_ID' : SITE_CONFIG.appId,
+                                    'P' : playlist, 'B' : 'Brightness', 'BI' : 'brightness-high-fill',
                                     'STP' : SEARCH_TOOLTIP, 'MTP' : MIC_TOOLTIP, 'KTP' : KBD_TOOLTIP,
                                     'categories' : CATEGORY_DICT['categories'] }
                       };
@@ -354,7 +360,10 @@ function info_transliteration(category, data_list) {
         } else if (lang !== 'English') {
             value = obj['P'];
             const h_id = obj['I'];
-            if (h_id !== undefined && h_id !== 0) obj['V'] = get_phonetic_text(name.toLowerCase(), h_id);
+            if (h_id !== undefined && h_id !== 0) {
+                const translated  = get_phonetic_text(name.toLowerCase(), h_id);
+                if (translated) obj['V'] = translated;
+            }
         }
     }
     item = data_list['keyboard']
@@ -664,8 +673,9 @@ function render_nav_template(category, data) {
     const letter_dict = data['letters'][lang.toLowerCase()];
     // console.log(lang, category, letter_dict);
     const new_alphabet_list = [];
+    let letterIdx = 0;
     for (let letter in letter_dict) {
-        const new_letter_dict = { LL: letter, LU: letter.toUpperCase(), T: category, I: icon };
+        const new_letter_dict = { LID: letterIdx++, LL: letter, LU: letter.toUpperCase(), T: category, I: icon };
         const id_list = letter_dict[letter].split(',');
         const item_list = [];
         for (const h_id of id_list) {
@@ -688,8 +698,8 @@ function render_nav_template(category, data) {
     const ul_template = plain_get_html_text('nav-data-template')
     const template_html = Mustache.render(ul_template, new_data);
     plain_set_html_text('MENU', template_html);
-    if (window.NAV_SCROLL_SP !== null && window.NAV_SCROLL_SP !== undefined) {
-        window.NAV_SCROLL_SP.refresh();
+    if (window.NAV_SCROLL_SPY !== null && window.NAV_SCROLL_SPY !== undefined) {
+        window.NAV_SCROLL_SPY.refresh();
     } else {
         const scroll_element = document.getElementById('ALPHABET_DATA');
         window.NAV_SCROLL_SPY = new bootstrap.ScrollSpy(scroll_element, { target: '#ALPHABET_LIST' });
@@ -813,7 +823,6 @@ function translate_folder_id_to_data(category, id, data) {
             if (!video['VZ']) video['D'] = '';
             new_video_list.push(video);
         }
-        // Inside translate_folder_id_to_data(...) right after building new_video_list:
         if (new_video_list.length > 0) {
             const sharedParts = [];
             for (const prefix of OF) { // ['F', 'S', 'T']
@@ -821,8 +830,6 @@ function translate_folder_id_to_data(category, id, data) {
                 const firstName = new_video_list[0][prefix + 'N'];
                 const firstType = new_video_list[0][prefix + 'T'];
                 if (!firstId || !firstName) continue;
-
-                // Check if every video in this folder shares the exact same value
                 const allSame = new_video_list.every(v => v[prefix + 'D'] === firstId);
                 if (allSame) {
                     sharedParts.push({ T: firstType, D: firstId, N: firstName, I: MENU_ICON_DICT[firstType] });
@@ -841,9 +848,122 @@ function translate_folder_id_to_data(category, id, data) {
     return new_data;
 }
 
+function render_folder_slice(startIdx, endIdx) {
+    const state = window.VIDEO_RENDER_STATE;
+    if (!state) return '';
+    const slice = state.folders.slice(startIdx, endIdx);
+    const batchData = {
+        VideoName: state.VideoName,
+        ViewName: state.ViewName,
+        videos: [{ folder: slice }]
+    };
+    const template = plain_get_html_text('page-videos-template');
+    return Mustache.render(template, batchData);
+}
+
+function update_folder_nav_buttons() {
+    const state = window.VIDEO_RENDER_STATE;
+    if (!state) return;
+
+    const prevBtn = document.getElementById('LOAD_PREV_FOLDERS');
+    if (prevBtn) {
+        prevBtn.style.display = (state.start > 0) ? 'block' : 'none';
+    }
+
+    const nextBtn = document.getElementById('LOAD_MORE_FOLDERS');
+    if (nextBtn) {
+        nextBtn.style.display = (state.end < state.folders.length) ? 'block' : 'none';
+    }
+}
+
+function prepend_folder_batch() {
+    const state = window.VIDEO_RENDER_STATE;
+    if (!state || state.start <= 0) return;
+
+    const newStart = Math.max(0, state.start - FOLDER_BATCH_SIZE);
+    const html = render_folder_slice(newStart, state.start);
+    state.start = newStart;
+
+    const container = document.getElementById('PAGE_VIDEOS_LIST');
+    if (container) {
+        // Preserve scroll position so content doesn't jump downward when prepending above
+        const prevScrollHeight = document.documentElement.scrollHeight;
+        const prevScrollTop = window.scrollY;
+
+        container.insertAdjacentHTML('afterbegin', html);
+
+        const heightDiff = document.documentElement.scrollHeight - prevScrollHeight;
+        window.scrollTo(0, prevScrollTop + heightDiff);
+    }
+    update_folder_nav_buttons();
+}
+
+function append_folder_batch() {
+    const state = window.VIDEO_RENDER_STATE;
+    if (!state || state.end >= state.folders.length) return;
+
+    const newEnd = Math.min(state.folders.length, state.end + FOLDER_BATCH_SIZE);
+    const html = render_folder_slice(state.end, newEnd);
+    state.end = newEnd;
+
+    const container = document.getElementById('PAGE_VIDEOS_LIST');
+    if (container) {
+        container.insertAdjacentHTML('beforeend', html);
+    }
+    update_folder_nav_buttons();
+}
+
+function jump_to_folder(targetIndex) {
+    const state = window.VIDEO_RENDER_STATE;
+    if (!state) return;
+
+    const container = document.getElementById('PAGE_VIDEOS_LIST');
+    if (!container) return;
+
+    // If targetIndex is already rendered in the current DOM window, just scroll to it
+    if (targetIndex >= state.start && targetIndex < state.end) {
+        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
+        if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+    }
+
+    // Otherwise, render ONLY a small window around targetIndex
+    const windowStart = Math.max(0, targetIndex - 5);
+    const windowEnd = Math.min(state.folders.length, targetIndex + FOLDER_BATCH_SIZE);
+
+    state.start = windowStart;
+    state.end = windowEnd;
+
+    container.innerHTML = render_folder_slice(windowStart, windowEnd);
+    update_folder_nav_buttons();
+
+    const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
+    if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+}
+
+function filter_folder_index(query) {
+    const q = query.trim().toLowerCase();
+    const normQ = normalize_search_text(q);
+
+    // Auto-expand the index drawer if the user types while it is collapsed
+    const wrapEl = document.getElementById('FOLDER_INDEX_WRAP');
+    if (wrapEl && q !== '' && !wrapEl.classList.contains('show')) {
+        bootstrap.Collapse.getOrCreateInstance(wrapEl).show();
+    }
+
+    const links = document.querySelectorAll('#FOLDER_INDEX_LIST a');
+    for (const link of links) {
+        const text = link.getAttribute('data-name') || '';
+        const isMatch = text.includes(q) || (normQ !== '' && text.includes(normQ));
+        link.style.display = isMatch ? 'inline-block' : 'none';
+    }
+}
+
 function render_data_template(category, id, data, context_list) {
-    const lang = window.RENDER_LANGUAGE;
     if (category === '') {
+        window.VIDEO_RENDER_STATE = null;
         plain_set_html_text('PAGE_VIDEOS', '');
         plain_set_html_text('PAGE_LYRICS', '');
         plain_set_html_text('PAGE_REFS', '');
@@ -851,8 +971,12 @@ function render_data_template(category, id, data, context_list) {
     }
 
     const new_data = translate_folder_id_to_data(category, id, data);
-    new_data['VideoName'] = get_map_text('info', 'Videos');
-    new_data['ViewName'] = get_map_text('info', 'Views');
+    const videoName = get_map_text('info', 'Videos');
+    const viewName = get_map_text('info', 'Views');
+    const indexLabel = get_map_text('info', 'Quick Index');
+    const filterPlaceholder = get_map_text('info', 'Filter list') + '...';
+    const loadPrevLabel = get_map_text('info', 'Load Previous');
+    const loadMoreLabel = get_map_text('info', 'Load More');
 
     if (context_list !== undefined) {
         const c_len = context_list.length;
@@ -864,16 +988,14 @@ function render_data_template(category, id, data, context_list) {
                 const s_found = get_match_count(f_category, f_value, context_list, c_len);
                 const video_list = folder[C_PLURAL];
                 const new_video_list = [];
-                for (const video of video_list) {
+                for (const v of video_list) {
                     let found = s_found;
                     for (let m = 0; m < OF.length; m++) {
-                        let c = OF[m] + 'T';
-                        let f_category = video[c];
-                        c = OF[m] + 'N';
-                        let f_value = video[c];
-                        found += get_match_count(f_category, f_value, context_list, c_len);
+                        let f_cat = v[OF[m] + 'T'];
+                        let f_val = v[OF[m] + 'N'];
+                        found += get_match_count(f_cat, f_val, context_list, c_len);
                     }
-                    if (found >= (c_len - 1)) new_video_list.push(video);
+                    if (found >= (c_len - 1)) new_video_list.push(v);
                 }
                 folder[C_PLURAL] = new_video_list;
                 if (new_video_list.length > 0) new_folder_list.push(folder);
@@ -882,10 +1004,36 @@ function render_data_template(category, id, data, context_list) {
         }
     }
 
-    const template_name = 'page-videos-template';
-    let ul_template = plain_get_html_text(template_name);
-    const template_html = Mustache.render(ul_template, new_data);
-    plain_set_html_text(id, template_html);
+    const allFolders = new_data['videos'][0]['folder'] || [];
+    allFolders.forEach((f, idx) => {
+        f['IDX'] = idx;
+        const localized = (f['HN'] || '').toLowerCase();
+        const english = (f['HD'] || '').toLowerCase();
+        f['CLEAN_NAME'] = `${localized} ${english}`;
+    });
+
+    window.VIDEO_RENDER_STATE = {
+        folders: allFolders,
+        start: 0,
+        end: 0,
+        VideoName: videoName,
+        ViewName: viewName
+    };
+
+    const containerData = {
+        VideoName: videoName,
+        hasIndex: allFolders.length > 1,
+        isExpanded: allFolders.length <= 20,
+        FolderCount: allFolders.length,
+        IndexLabel: get_map_text('info', 'Quick Index'),
+        FilterPlaceholder: get_map_text('info', 'Filter list'),
+        LoadPrevLabel: get_map_text('info', 'Load Previous'),
+        LoadMoreLabel: get_map_text('info', 'Load More'),
+        folders: allFolders
+    };
+
+    render_card_template('page-videos-container-template', id, containerData);
+    append_folder_batch();
 }
 
 function empty_content_data(category, name) {
@@ -1385,10 +1533,37 @@ function load_youtube_frame() {
     youtube_player_init();
 }
 
-function collection_init(collection, default_video) {
+function scroll_to_top() {
+    window.IS_SCROLLING_TO_TOP = true;
+
+    const state = window.VIDEO_RENDER_STATE;
+    if (state && state.start > 0) {
+        const container = document.getElementById('PAGE_VIDEOS_LIST');
+        if (container) {
+            state.start = 0;
+            state.end = Math.min(state.folders.length, FOLDER_BATCH_SIZE);
+            container.innerHTML = render_folder_slice(0, state.end);
+            update_folder_nav_buttons();
+        }
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+
+    setTimeout(() => {
+        window.IS_SCROLLING_TO_TOP = false;
+    }, 800);
+}
+
+function collection_init(config) {
     const [ lang, got_lang ] = LANG_PARAMS;
-    window.collection_name = collection;
-    window.default_video = default_video;
+    window.collection_name = config.collection;
+    window.default_video = config.defaultSong;
+
+    const youtubeUrl = `https://www.youtube.com/embed/${config.defaultVideoId}?enablejsapi=1`;
+    plain_set_attr('FRAME_PLAYER', 'data-src', youtubeUrl);
+    setTimeout(load_youtube_frame, 0);
 
     const elements = document.getElementsByTagName('html');
     window.COLOR_SCHEME = elements[0].getAttribute('data-bs-theme');
@@ -1409,18 +1584,31 @@ function collection_init(collection, default_video) {
     sessionStorage.clear();
     window.addEventListener('storage', on_storage_event, false);
     window.addEventListener('popstate', handle_popstate);
+    let scrollTicking = false;
+    window.addEventListener('scroll', () => {
+        if (scrollTicking || window.IS_SCROLLING_TO_TOP) return;
+        scrollTicking = true;
+        requestAnimationFrame(() => {
+            const state = window.VIDEO_RENDER_STATE;
+            if (state && !window.IS_SCROLLING_TO_TOP) {
+                if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 600)) {
+                    append_folder_batch();
+                } else if (state.start > 0) {
+                    const listEl = document.getElementById('PAGE_VIDEOS_LIST');
+                    if (listEl && listEl.getBoundingClientRect().top > -200) {
+                        prepend_folder_batch();
+                    }
+                }
+            }
+            scrollTicking = false;
+        });
+    }, { passive: true });
 
     document.getElementById('DIALOG_BOX').addEventListener('hidden.bs.modal', function () {
         document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
         document.body.classList.remove('modal-open');
         document.body.style.removeProperty('overflow');
         document.body.style.removeProperty('padding-right');
-    });
-
-    document.addEventListener('DOMContentLoaded', function() {
-        if (document.readyState === "interactive" || document.readyState === "complete" ) {
-            setTimeout(load_youtube_frame, 0);
-        }
     });
 
     transliterator_init();

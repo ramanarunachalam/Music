@@ -920,14 +920,22 @@ function jump_to_folder(targetIndex) {
     const container = document.getElementById('PAGE_VIDEOS_LIST');
     if (!container) return;
 
+    const scrollToTarget = (behavior) => {
+        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
+        if (targetEl) {
+            targetEl.scrollIntoView({ behavior, block: 'start' });
+        }
+    };
+
     // If targetIndex is already rendered in the current DOM window, just scroll to it
     if (targetIndex >= state.start && targetIndex < state.end) {
-        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
-        if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToTarget('smooth');
         return;
     }
 
-    // Otherwise, render ONLY a small window around targetIndex
+    // Lock the scroll listener so prepend_folder_batch() doesn't hijack the position
+    window.IS_JUMPING_FOLDER = true;
+
     const windowStart = Math.max(0, targetIndex - 5);
     const windowEnd = Math.min(state.folders.length, targetIndex + FOLDER_BATCH_SIZE);
 
@@ -937,10 +945,13 @@ function jump_to_folder(targetIndex) {
     container.innerHTML = render_folder_slice(windowStart, windowEnd);
     update_folder_nav_buttons();
 
-    const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
-    if (targetEl) {
-        targetEl.scrollIntoView({ behavior: 'auto', block: 'start' });
-    }
+    requestAnimationFrame(() => {
+        scrollToTarget('auto');
+        setTimeout(() => {
+            scrollToTarget('auto');
+            window.IS_JUMPING_FOLDER = false;
+        }, 200);
+    });
 }
 
 function filter_folder_index(query) {
@@ -1350,6 +1361,116 @@ function load_content_data(category, name, element, new_context_list) {
     fetch_url_data('CONTENT DATA', url, [ category, name, new_context_list ]);
 }
 
+function show_startup_about(about_data) {
+    if (!about_data || !Array.isArray(about_data.stats)) return;
+
+    // Clone and translate labels without mutating ABOUT_DATA
+    const startup_data = {
+        title: about_data.title ? { ...about_data.title } : { N: 'About', I: 'info-circle' },
+        stats: about_data.stats.map(item => ({ ...item }))
+    };
+    info_transliteration('about', startup_data);
+
+    // Separate the 'Updated' timestamp from the main metric cards
+    const metricStats = [];
+    let updatedStat = null;
+    for (const item of startup_data.stats) {
+        if ((item.H || '').toLowerCase() === 'updated') {
+            updatedStat = item;
+        } else {
+            metricStats.push(item);
+        }
+    }
+
+    // Build sleek 2-column metric tiles
+    const tilesHtml = metricStats.map(stat => `
+      <div class="col-6">
+        <div class="p-2 rounded-3 h-100 d-flex flex-column justify-content-center"
+             style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(212, 175, 55, 0.22);">
+          <div class="fw-bold fs-5" style="color: #f3c65f; letter-spacing: 0.3px;">${stat.C}</div>
+          <div class="text-uppercase small" style="color: #a8b2c1; font-size: 0.72rem; letter-spacing: 0.8px;">${stat.N}</div>
+        </div>
+      </div>
+    `).join('');
+
+    const updatedHtml = updatedStat ? `
+      <div class="mt-3 pt-2 d-flex justify-content-center align-items-center gap-2 small"
+           style="border-top: 1px solid rgba(255, 255, 255, 0.08); color: #8c96a5; font-size: 0.78rem;">
+        <i class="bi bi-clock-history" style="color: #d4af37;"></i>
+        <span>${updatedStat.N}: <strong class="text-light fw-normal">${updatedStat.C}</strong></span>
+      </div>
+    ` : '';
+
+    const splash = document.createElement('div');
+    splash.id = 'STARTUP_SPLASH';
+    splash.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center p-3';
+    splash.style.cssText = [
+        'background: radial-gradient(circle at center, rgba(16, 22, 36, 0.88) 0%, rgba(7, 10, 18, 0.95) 100%);',
+        'z-index: 3000;',
+        'backdrop-filter: blur(8px);',
+        'opacity: 0;',
+        'transition: opacity 0.45s ease, transform 0.45s ease;',
+        'cursor: pointer;'
+    ].join(' ');
+
+    splash.innerHTML = `
+      <div id="STARTUP_SPLASH_CARD" class="rounded-4 shadow-lg text-center overflow-hidden"
+           style="width: 100%; max-width: 440px; background: linear-gradient(145deg, #161d2f 0%, #0f1422 100%);
+                  border: 1px solid rgba(212, 175, 55, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+                  transform: scale(0.96); transition: transform 0.45s ease;">
+
+        <!-- Gold Accent Top Bar -->
+        <div style="height: 4px; background: linear-gradient(90deg, #b8860b, #ffd700, #b8860b);"></div>
+
+        <div class="p-4">
+          <!-- Header -->
+          <div class="mb-3">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2"
+                 style="width: 48px; height: 48px; background: rgba(212, 175, 55, 0.12); border: 1px solid rgba(212, 175, 55, 0.35);">
+              <i class="bi bi-music-note-beamed fs-4" style="color: #f3c65f;"></i>
+            </div>
+            <h4 class="fw-bold mb-1" style="color: #ffffff; letter-spacing: 0.4px;">
+              Carnatic YouTube Collection
+            </h4>
+            <div class="small" style="color: #d4af37; letter-spacing: 1px; font-size: 0.75rem; text-transform: uppercase;">
+              Archive &bull; Statistics
+            </div>
+          </div>
+
+          <!-- Dynamic Stat Tiles -->
+          <div class="row g-2 text-center">
+            ${tilesHtml}
+          </div>
+
+          <!-- Updated Timestamp Footer -->
+          ${updatedHtml}
+        </div>
+      </div>
+    `;
+
+    const dismiss = () => {
+        if (!splash.parentNode) return;
+        splash.style.opacity = '0';
+        const card = document.getElementById('STARTUP_SPLASH_CARD');
+        if (card) card.style.transform = 'scale(0.97)';
+        setTimeout(() => splash.remove(), 450);
+    };
+
+    window.hide_startup_about = dismiss;
+    splash.addEventListener('click', dismiss);
+    document.body.appendChild(splash);
+
+    // Smooth entrance animation
+    requestAnimationFrame(() => {
+        splash.style.opacity = '1';
+        const card = document.getElementById('STARTUP_SPLASH_CARD');
+        if (card) card.style.transform = 'scale(1)';
+    });
+
+    // Fallback: auto-dismiss after 6 seconds if no default song loads
+    setTimeout(dismiss, 3000);
+}
+
 function load_init_data(data_set_list) {
     if (!Array.isArray(data_set_list)) return;
     const lang = window.RENDER_LANGUAGE;
@@ -1357,6 +1478,7 @@ function load_init_data(data_set_list) {
     window.ID_DATA = id_data;
     window.ABOUT_DATA = about_data;
     window.LANG_DATA = lang_data;
+    show_startup_about(about_data);
     load_menu_data(lang, START_NAV_CATEGORY);
     if (window.default_video !== '') load_content_data(C_SINGLE, window.default_video);
     search_init();
@@ -1586,11 +1708,11 @@ function collection_init(config) {
     window.addEventListener('popstate', handle_popstate);
     let scrollTicking = false;
     window.addEventListener('scroll', () => {
-        if (scrollTicking || window.IS_SCROLLING_TO_TOP) return;
+        if (scrollTicking || window.IS_SCROLLING_TO_TOP || window.IS_JUMPING_FOLDER) return;
         scrollTicking = true;
         requestAnimationFrame(() => {
             const state = window.VIDEO_RENDER_STATE;
-            if (state && !window.IS_SCROLLING_TO_TOP) {
+            if (state && !window.IS_SCROLLING_TO_TOP && !window.IS_JUMPING_FOLDER) {
                 if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 600)) {
                     append_folder_batch();
                 } else if (state.start > 0) {

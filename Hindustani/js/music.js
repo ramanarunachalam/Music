@@ -920,14 +920,22 @@ function jump_to_folder(targetIndex) {
     const container = document.getElementById('PAGE_VIDEOS_LIST');
     if (!container) return;
 
+    const scrollToTarget = (behavior) => {
+        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
+        if (targetEl) {
+            targetEl.scrollIntoView({ behavior, block: 'start' });
+        }
+    };
+
     // If targetIndex is already rendered in the current DOM window, just scroll to it
     if (targetIndex >= state.start && targetIndex < state.end) {
-        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
-        if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToTarget('smooth');
         return;
     }
 
-    // Otherwise, render ONLY a small window around targetIndex
+    // Lock the scroll listener so prepend_folder_batch() doesn't hijack the position
+    window.IS_JUMPING_FOLDER = true;
+
     const windowStart = Math.max(0, targetIndex - 5);
     const windowEnd = Math.min(state.folders.length, targetIndex + FOLDER_BATCH_SIZE);
 
@@ -937,10 +945,13 @@ function jump_to_folder(targetIndex) {
     container.innerHTML = render_folder_slice(windowStart, windowEnd);
     update_folder_nav_buttons();
 
-    const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
-    if (targetEl) {
-        targetEl.scrollIntoView({ behavior: 'auto', block: 'start' });
-    }
+    requestAnimationFrame(() => {
+        scrollToTarget('auto');
+        setTimeout(() => {
+            scrollToTarget('auto');
+            window.IS_JUMPING_FOLDER = false;
+        }, 200);
+    });
 }
 
 function filter_folder_index(query) {
@@ -1586,11 +1597,11 @@ function collection_init(config) {
     window.addEventListener('popstate', handle_popstate);
     let scrollTicking = false;
     window.addEventListener('scroll', () => {
-        if (scrollTicking || window.IS_SCROLLING_TO_TOP) return;
+        if (scrollTicking || window.IS_SCROLLING_TO_TOP || window.IS_JUMPING_FOLDER) return;
         scrollTicking = true;
         requestAnimationFrame(() => {
             const state = window.VIDEO_RENDER_STATE;
-            if (state && !window.IS_SCROLLING_TO_TOP) {
+            if (state && !window.IS_SCROLLING_TO_TOP && !window.IS_JUMPING_FOLDER) {
                 if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 600)) {
                     append_folder_batch();
                 } else if (state.start > 0) {

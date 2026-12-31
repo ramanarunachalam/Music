@@ -199,6 +199,55 @@
         {{/info}}
     </script>
 
+    <script type="text/html" id="startup-splash-template">
+      <div id="STARTUP_SPLASH_CARD" class="rounded-4 shadow-lg text-center overflow-hidden"
+           style="width: 100%; max-width: 440px; background: linear-gradient(145deg, #161d2f 0%, #0f1422 100%);
+                  border: 1px solid rgba(212, 175, 55, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+                  transform: scale(0.96); transition: transform 0.45s ease;">
+
+        <!-- Gold Accent Top Bar -->
+        <div style="height: 4px; background: linear-gradient(90deg, #b8860b, #ffd700, #b8860b);"></div>
+
+        <div class="p-4">
+          <!-- Header -->
+          <div class="mb-3">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2"
+                 style="width: 48px; height: 48px; background: rgba(212, 175, 55, 0.12); border: 1px solid rgba(212, 175, 55, 0.35);">
+              <i class="bi bi-music-note-beamed fs-4" style="color: #f3c65f;"></i>
+            </div>
+            <h4 class="fw-bold mb-1" style="color: #ffffff; letter-spacing: 0.4px;">
+              {{splashTitle}}
+            </h4>
+            <div class="small" style="color: #d4af37; letter-spacing: 1px; font-size: 0.75rem; text-transform: uppercase;">
+              {{archiveLabel}} &bull; {{statsLabel}}
+            </div>
+          </div>
+
+          <!-- Dynamic Stat Tiles -->
+          <div class="row g-2 text-center">
+            {{#metricStats}}
+            <div class="col-6">
+              <div class="p-2 rounded-3 h-100 d-flex flex-column justify-content-center"
+                   style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(212, 175, 55, 0.22);">
+                <div class="fw-bold fs-5" style="color: #f3c65f; letter-spacing: 0.3px;">{{C}}</div>
+                <div class="text-uppercase small" style="color: #a8b2c1; font-size: 0.72rem; letter-spacing: 0.8px;">{{N}}</div>
+              </div>
+            </div>
+            {{/metricStats}}
+          </div>
+
+          <!-- Updated Timestamp Footer -->
+          {{#updatedStat}}
+          <div class="mt-3 pt-2 d-flex justify-content-center align-items-center gap-2 small"
+               style="border-top: 1px solid rgba(255, 255, 255, 0.08); color: #8c96a5; font-size: 0.78rem;">
+            <i class="bi bi-clock-history" style="color: #d4af37;"></i>
+            <span>{{N}}: <strong class="text-light fw-normal">{{C}}</strong></span>
+          </div>
+          {{/updatedStat}}
+        </div>
+      </div>
+    </script>
+
     <script type="text/html" id="page-info-template">
       <div class="col-12 col-md-7 d-flex flex-column align-items-center mb-3 mb-md-0">
         {{#poster}}
@@ -312,12 +361,13 @@
                 <div id="FOLDER_INDEX_LIST" class="p-2 border rounded" style="max-height: 200px; overflow-y: auto;">
                   {{#folders}}
                   <a id="INDEX_PILL_{{IDX}}"
-                     href="javascript:jump_to_folder({{IDX}});"
-                     data-name="{{CLEAN_NAME}}"
-                     class="badge rounded-pill text-decoration-none border TEXT_COLOR m-1 px-2 py-1"
-                     style="font-size: 0.82rem; font-weight: 500;">
-                    {{HN}} <span class="NUM_COLOR">({{HC}})</span>
-                  </a>
+                      href="javascript:void(0);"
+                      onclick="jump_to_folder({{IDX}});"
+                      data-name="{{CLEAN_NAME}}"
+                      class="badge rounded-pill text-decoration-none border TEXT_COLOR m-1 px-2 py-1"
+                      style="font-size: 0.82rem; font-weight: 500;">
+                     {{HN}} <span class="NUM_COLOR">({{HC}})</span>
+                   </a>
                   {{/folders}}
                 </div>
               </div>

@@ -1,9 +1,4 @@
 const LG_BREAKPOINT  = 992;
-const LANG_PARAMS    = [ 'English', 'English' ];
-
-const HISTORY_TITLE  = SITE_CONFIG.historyTitle;
-
-const SEARCH_TOOLTIP = SITE_CONFIG.searchTooltip;
 const MIC_TOOLTIP    = 'Only in Chrome';
 const KBD_TOOLTIP    = 'Language Keyboard';
 
@@ -281,7 +276,7 @@ function load_menu_data(lang, nav_category) {
     const menu_dict = { 'menus' : { 'LANGUAGE' : window.GOT_LANGUAGE, 'languages' : lang_list,
                                     'S' : search, 'APP' : 'Android App', 'APP_ID' : SITE_CONFIG.appId,
                                     'P' : playlist, 'B' : 'Brightness', 'BI' : 'brightness-high-fill',
-                                    'STP' : SEARCH_TOOLTIP, 'MTP' : MIC_TOOLTIP, 'KTP' : KBD_TOOLTIP,
+                                    'STP' : SITE_CONFIG.searchTooltip, 'MTP' : MIC_TOOLTIP, 'KTP' : KBD_TOOLTIP,
                                     'categories' : CATEGORY_DICT['categories'] }
                       };
     render_card_template('page-menu-template', 'MENU_DATA', menu_dict);
@@ -920,21 +915,33 @@ function jump_to_folder(targetIndex) {
     const container = document.getElementById('PAGE_VIDEOS_LIST');
     if (!container) return;
 
-    const scrollToTarget = (behavior) => {
-        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
-        if (targetEl) {
-            targetEl.scrollIntoView({ behavior, block: 'start' });
-        }
-    };
-
-    // If targetIndex is already rendered in the current DOM window, just scroll to it
-    if (targetIndex >= state.start && targetIndex < state.end) {
-        scrollToTarget('smooth');
-        return;
+    // 1. Close the mobile on-screen keyboard immediately if the filter box is focused
+    const hadFocus = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if (hadFocus) {
+        document.activeElement.blur();
     }
 
-    // Lock the scroll listener so prepend_folder_batch() doesn't hijack the position
+    const scrollToTarget = (behavior) => {
+        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
+        if (!targetEl) return;
+        const headerHeight = document.getElementById('MENU_DATA')?.offsetHeight || 70;
+        const targetTop = targetEl.getBoundingClientRect().top + window.scrollY - headerHeight - 10;
+        window.scrollTo({ top: Math.max(0, targetTop), behavior });
+    };
+
     window.IS_JUMPING_FOLDER = true;
+
+    // If targetIndex is already rendered in the current DOM window
+    if (targetIndex >= state.start && targetIndex < state.end) {
+        setTimeout(() => {
+            scrollToTarget('smooth');
+            setTimeout(() => {
+                scrollToTarget('auto');
+                window.IS_JUMPING_FOLDER = false;
+            }, 450);
+        }, hadFocus ? 150 : 0);
+        return;
+    }
 
     const windowStart = Math.max(0, targetIndex - 5);
     const windowEnd = Math.min(state.folders.length, targetIndex + FOLDER_BATCH_SIZE);
@@ -945,12 +952,16 @@ function jump_to_folder(targetIndex) {
     container.innerHTML = render_folder_slice(windowStart, windowEnd);
     update_folder_nav_buttons();
 
+    // 2. Re-align after mobile keyboard collapse animation finishes (~300-400ms)
     requestAnimationFrame(() => {
         scrollToTarget('auto');
         setTimeout(() => {
             scrollToTarget('auto');
+        }, 250);
+        setTimeout(() => {
+            scrollToTarget('auto');
             window.IS_JUMPING_FOLDER = false;
-        }, 200);
+        }, 500);
     });
 }
 
@@ -1361,6 +1372,81 @@ function load_content_data(category, name, element, new_context_list) {
     fetch_url_data('CONTENT DATA', url, [ category, name, new_context_list ]);
 }
 
+function show_startup_about(about_data) {
+    if (!about_data || !Array.isArray(about_data.stats)) return;
+
+    // Clone and translate labels without mutating ABOUT_DATA
+    const startup_data = {
+        title: about_data.title ? { ...about_data.title } : { N: 'About', I: 'info-circle' },
+        stats: about_data.stats.map(item => ({ ...item }))
+    };
+    info_transliteration('about', startup_data);
+
+    // Localize splash title & subtitle via LANG_DATA['map']['info'] with English fallbacks
+    const baseTitle = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.title)
+        ? SITE_CONFIG.title
+        : 'Hindustani YouTube Collection';
+    const splashTitle = get_map_text('info', baseTitle) || baseTitle;
+    const archiveLabel = get_map_text('info', 'Archive') || 'Archive';
+    const statsLabel = get_map_text('info', 'Statistics') || startup_data.title?.N || 'Statistics';
+
+    // Separate the 'Updated' timestamp from the main metric cards
+    const metricStats = [];
+    let updatedStat = null;
+    for (const item of startup_data.stats) {
+        if ((item.H || '').toLowerCase() === 'updated') {
+            updatedStat = { ...item, C: get_month_text(item.C) || item.C };
+        } else {
+            metricStats.push(item);
+        }
+    }
+
+    const template = plain_get_html_text('startup-splash-template');
+    const cardHtml = Mustache.render(template, {
+        splashTitle,
+        archiveLabel,
+        statsLabel,
+        metricStats,
+        updatedStat
+    });
+
+    const splash = document.createElement('div');
+    splash.id = 'STARTUP_SPLASH';
+    splash.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center p-3';
+    splash.style.cssText = [
+        'background: radial-gradient(circle at center, rgba(16, 22, 36, 0.88) 0%, rgba(7, 10, 18, 0.95) 100%);',
+        'z-index: 3000;',
+        'backdrop-filter: blur(8px);',
+        'opacity: 0;',
+        'transition: opacity 0.45s ease, transform 0.45s ease;',
+        'cursor: pointer;'
+    ].join(' ');
+
+    splash.innerHTML = cardHtml;
+
+    const dismiss = () => {
+        if (!splash.parentNode) return;
+        splash.style.opacity = '0';
+        const card = document.getElementById('STARTUP_SPLASH_CARD');
+        if (card) card.style.transform = 'scale(0.97)';
+        setTimeout(() => splash.remove(), 450);
+    };
+
+    window.hide_startup_about = dismiss;
+    splash.addEventListener('click', dismiss);
+    document.body.appendChild(splash);
+
+    // Smooth entrance animation
+    requestAnimationFrame(() => {
+        splash.style.opacity = '1';
+        const card = document.getElementById('STARTUP_SPLASH_CARD');
+        if (card) card.style.transform = 'scale(1)';
+    });
+
+    // Auto-dismiss after 3 seconds
+    setTimeout(dismiss, 3000);
+}
+
 function load_init_data(data_set_list) {
     if (!Array.isArray(data_set_list)) return;
     const lang = window.RENDER_LANGUAGE;
@@ -1368,6 +1454,7 @@ function load_init_data(data_set_list) {
     window.ID_DATA = id_data;
     window.ABOUT_DATA = about_data;
     window.LANG_DATA = lang_data;
+    show_startup_about(about_data);
     load_menu_data(lang, START_NAV_CATEGORY);
     if (window.default_video !== '') load_content_data(C_SINGLE, window.default_video);
     search_init();
@@ -1528,7 +1615,7 @@ function add_history(context, data) {
     if (!window.indic_popstate) {
         data['context'] = context;
         const c_name = capitalize_word(data['category']);
-        let title = `${HISTORY_TITLE}: ${c_name}`;
+        let title = `${SITE_CONFIG.historyTitle}: ${c_name}`;
         const name = data['name'];
         if (name !== undefined) title += ' ' + name;
         // console.log('PUSH: ', data, window.indic_popstate);
@@ -1568,7 +1655,7 @@ function scroll_to_top() {
 }
 
 function collection_init(config) {
-    const [ lang, got_lang ] = LANG_PARAMS;
+    const [ lang, got_lang ] = SITE_CONFIG.langParams;
     window.collection_name = config.collection;
     window.default_video = config.defaultSong;
 

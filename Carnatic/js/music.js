@@ -1,9 +1,4 @@
 const LG_BREAKPOINT  = 992;
-const LANG_PARAMS    = [ 'English', 'English' ];
-
-const HISTORY_TITLE  = SITE_CONFIG.historyTitle;
-
-const SEARCH_TOOLTIP = SITE_CONFIG.searchTooltip;
 const MIC_TOOLTIP    = 'Only in Chrome';
 const KBD_TOOLTIP    = 'Language Keyboard';
 
@@ -281,7 +276,7 @@ function load_menu_data(lang, nav_category) {
     const menu_dict = { 'menus' : { 'LANGUAGE' : window.GOT_LANGUAGE, 'languages' : lang_list,
                                     'S' : search, 'APP' : 'Android App', 'APP_ID' : SITE_CONFIG.appId,
                                     'P' : playlist, 'B' : 'Brightness', 'BI' : 'brightness-high-fill',
-                                    'STP' : SEARCH_TOOLTIP, 'MTP' : MIC_TOOLTIP, 'KTP' : KBD_TOOLTIP,
+                                    'STP' : SITE_CONFIG.searchTooltip, 'MTP' : MIC_TOOLTIP, 'KTP' : KBD_TOOLTIP,
                                     'categories' : CATEGORY_DICT['categories'] }
                       };
     render_card_template('page-menu-template', 'MENU_DATA', menu_dict);
@@ -920,21 +915,33 @@ function jump_to_folder(targetIndex) {
     const container = document.getElementById('PAGE_VIDEOS_LIST');
     if (!container) return;
 
-    const scrollToTarget = (behavior) => {
-        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
-        if (targetEl) {
-            targetEl.scrollIntoView({ behavior, block: 'start' });
-        }
-    };
-
-    // If targetIndex is already rendered in the current DOM window, just scroll to it
-    if (targetIndex >= state.start && targetIndex < state.end) {
-        scrollToTarget('smooth');
-        return;
+    // 1. Close the mobile on-screen keyboard immediately if the filter box is focused
+    const hadFocus = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if (hadFocus) {
+        document.activeElement.blur();
     }
 
-    // Lock the scroll listener so prepend_folder_batch() doesn't hijack the position
+    const scrollToTarget = (behavior) => {
+        const targetEl = document.getElementById(`FOLDER_${targetIndex}`);
+        if (!targetEl) return;
+        const headerHeight = document.getElementById('MENU_DATA')?.offsetHeight || 70;
+        const targetTop = targetEl.getBoundingClientRect().top + window.scrollY - headerHeight - 10;
+        window.scrollTo({ top: Math.max(0, targetTop), behavior });
+    };
+
     window.IS_JUMPING_FOLDER = true;
+
+    // If targetIndex is already rendered in the current DOM window
+    if (targetIndex >= state.start && targetIndex < state.end) {
+        setTimeout(() => {
+            scrollToTarget('smooth');
+            setTimeout(() => {
+                scrollToTarget('auto');
+                window.IS_JUMPING_FOLDER = false;
+            }, 450);
+        }, hadFocus ? 150 : 0);
+        return;
+    }
 
     const windowStart = Math.max(0, targetIndex - 5);
     const windowEnd = Math.min(state.folders.length, targetIndex + FOLDER_BATCH_SIZE);
@@ -945,12 +952,16 @@ function jump_to_folder(targetIndex) {
     container.innerHTML = render_folder_slice(windowStart, windowEnd);
     update_folder_nav_buttons();
 
+    // 2. Re-align after mobile keyboard collapse animation finishes (~300-400ms)
     requestAnimationFrame(() => {
         scrollToTarget('auto');
         setTimeout(() => {
             scrollToTarget('auto');
+        }, 250);
+        setTimeout(() => {
+            scrollToTarget('auto');
             window.IS_JUMPING_FOLDER = false;
-        }, 200);
+        }, 500);
     });
 }
 
@@ -1371,35 +1382,33 @@ function show_startup_about(about_data) {
     };
     info_transliteration('about', startup_data);
 
+    // Localize splash title & subtitle via LANG_DATA['map']['info'] with English fallbacks
+    const baseTitle = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.title)
+        ? SITE_CONFIG.title
+        : 'Carnatic YouTube Collection';
+    const splashTitle = get_map_text('info', baseTitle) || baseTitle;
+    const archiveLabel = get_map_text('info', 'Archive') || 'Archive';
+    const statsLabel = get_map_text('info', 'Statistics') || startup_data.title?.N || 'Statistics';
+
     // Separate the 'Updated' timestamp from the main metric cards
     const metricStats = [];
     let updatedStat = null;
     for (const item of startup_data.stats) {
         if ((item.H || '').toLowerCase() === 'updated') {
-            updatedStat = item;
+            updatedStat = { ...item, C: get_month_text(item.C) || item.C };
         } else {
             metricStats.push(item);
         }
     }
 
-    // Build sleek 2-column metric tiles
-    const tilesHtml = metricStats.map(stat => `
-      <div class="col-6">
-        <div class="p-2 rounded-3 h-100 d-flex flex-column justify-content-center"
-             style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(212, 175, 55, 0.22);">
-          <div class="fw-bold fs-5" style="color: #f3c65f; letter-spacing: 0.3px;">${stat.C}</div>
-          <div class="text-uppercase small" style="color: #a8b2c1; font-size: 0.72rem; letter-spacing: 0.8px;">${stat.N}</div>
-        </div>
-      </div>
-    `).join('');
-
-    const updatedHtml = updatedStat ? `
-      <div class="mt-3 pt-2 d-flex justify-content-center align-items-center gap-2 small"
-           style="border-top: 1px solid rgba(255, 255, 255, 0.08); color: #8c96a5; font-size: 0.78rem;">
-        <i class="bi bi-clock-history" style="color: #d4af37;"></i>
-        <span>${updatedStat.N}: <strong class="text-light fw-normal">${updatedStat.C}</strong></span>
-      </div>
-    ` : '';
+    const template = plain_get_html_text('startup-splash-template');
+    const cardHtml = Mustache.render(template, {
+        splashTitle,
+        archiveLabel,
+        statsLabel,
+        metricStats,
+        updatedStat
+    });
 
     const splash = document.createElement('div');
     splash.id = 'STARTUP_SPLASH';
@@ -1413,40 +1422,7 @@ function show_startup_about(about_data) {
         'cursor: pointer;'
     ].join(' ');
 
-    splash.innerHTML = `
-      <div id="STARTUP_SPLASH_CARD" class="rounded-4 shadow-lg text-center overflow-hidden"
-           style="width: 100%; max-width: 440px; background: linear-gradient(145deg, #161d2f 0%, #0f1422 100%);
-                  border: 1px solid rgba(212, 175, 55, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
-                  transform: scale(0.96); transition: transform 0.45s ease;">
-
-        <!-- Gold Accent Top Bar -->
-        <div style="height: 4px; background: linear-gradient(90deg, #b8860b, #ffd700, #b8860b);"></div>
-
-        <div class="p-4">
-          <!-- Header -->
-          <div class="mb-3">
-            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2"
-                 style="width: 48px; height: 48px; background: rgba(212, 175, 55, 0.12); border: 1px solid rgba(212, 175, 55, 0.35);">
-              <i class="bi bi-music-note-beamed fs-4" style="color: #f3c65f;"></i>
-            </div>
-            <h4 class="fw-bold mb-1" style="color: #ffffff; letter-spacing: 0.4px;">
-              Carnatic YouTube Collection
-            </h4>
-            <div class="small" style="color: #d4af37; letter-spacing: 1px; font-size: 0.75rem; text-transform: uppercase;">
-              Archive &bull; Statistics
-            </div>
-          </div>
-
-          <!-- Dynamic Stat Tiles -->
-          <div class="row g-2 text-center">
-            ${tilesHtml}
-          </div>
-
-          <!-- Updated Timestamp Footer -->
-          ${updatedHtml}
-        </div>
-      </div>
-    `;
+    splash.innerHTML = cardHtml;
 
     const dismiss = () => {
         if (!splash.parentNode) return;
@@ -1467,7 +1443,7 @@ function show_startup_about(about_data) {
         if (card) card.style.transform = 'scale(1)';
     });
 
-    // Fallback: auto-dismiss after 6 seconds if no default song loads
+    // Auto-dismiss after 3 seconds
     setTimeout(dismiss, 3000);
 }
 
@@ -1639,7 +1615,7 @@ function add_history(context, data) {
     if (!window.indic_popstate) {
         data['context'] = context;
         const c_name = capitalize_word(data['category']);
-        let title = `${HISTORY_TITLE}: ${c_name}`;
+        let title = `${SITE_CONFIG.historyTitle}: ${c_name}`;
         const name = data['name'];
         if (name !== undefined) title += ' ' + name;
         // console.log('PUSH: ', data, window.indic_popstate);
@@ -1679,7 +1655,7 @@ function scroll_to_top() {
 }
 
 function collection_init(config) {
-    const [ lang, got_lang ] = LANG_PARAMS;
+    const [ lang, got_lang ] = SITE_CONFIG.langParams;
     window.collection_name = config.collection;
     window.default_video = config.defaultSong;
 
